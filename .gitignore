@@ -1,0 +1,45 @@
+# Intermediate files
+.tmp/
+
+# Dependencies & build outputs
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Local native Stockfish binary (>100 MB exceeds GitHub file limit)
+stockfish-windows-x86-64-universal/
+*.exe
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+credentials.json
+token.json
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python cache
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Skills
+frontend-design/
+brand-logo-designer/
