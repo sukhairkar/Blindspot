@@ -7,6 +7,7 @@ dist/
 dist-ssr/
 coverage/
 .vite/
+.netlify/
 *.tsbuildinfo
 
 # Local native Stockfish binary (>100 MB exceeds GitHub file limit)
