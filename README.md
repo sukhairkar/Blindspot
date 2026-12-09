@@ -1,51 +1,49 @@
-# Blindspot — Chess Game Review
+# Blindspot — Chess Game Review & Max Bot Challenge
 
-Client-side chess game review application built with Vite, React, TypeScript, Tailwind CSS, `chess.js`, `react-chessboard`, Zustand, and Stockfish 19 WASM. All engine analysis, opening book matching, move classification, tactical coaching, and IndexedDB caching run locally in the browser with zero backend server required.
+Client-side chess game review and max-strength bot challenge web app built with Vite, React 19, TypeScript, Tailwind CSS v4, Framer Motion, TanStack Router, `chess.js`, `react-chessboard`, Zustand, and Stockfish 19.
+
+> **Full Developer Walkthrough & Rework Guide:** See [WALKTHROUGH.md](WALKTHROUGH.md) (also exported as [BLINDSPOT_WALKTHROUGH.pdf](BLINDSPOT_WALKTHROUGH.pdf)) for end-to-end data flows, engine architecture, performance optimizations, and step-by-step rework instructions.
 
 ## Architecture
 
-Blindspot separates the frontend review UI (Plan 3) from the headless analysis engine and coaching pipeline (Plan 1 & 2) via a shared TypeScript contract (`src/types.ts`) and a single service facade (`src/state/reviewService.ts`).
+Blindspot separates the animated frontend UI (`src/routes/`, `src/components/`, `src/store/app.ts`) from the headless analysis engine, caching, and coaching pipeline via a shared TypeScript contract (`src/types.ts`), a React data hook (`src/data/useReview.ts`), and a service facade (`src/state/reviewService.ts`).
 
 ```text
+server/
+  localEnginePlugin.mjs         # Vite dev/preview middleware (native Stockfish or Full-NNUE WASM)
+
 public/
+  images/fischer.jpg            # Showcase portrait for Matrix ASCII & PhotoShowcase
   stockfish/
-    stockfish-19-lite-single.js   # Classic Web Worker entry point for Stockfish 19 WASM
+    stockfish-19-lite-single.js   # Single-threaded browser Stockfish 19 worker fallback
     stockfish-19-lite-single.wasm # Single-threaded Stockfish 19 WebAssembly binary
 
 src/
-  analysis/
-    analysisPipeline.ts   # End-to-end analyzeGame() orchestrator (PGN -> Book -> Cache -> Engine -> Classify -> Coach)
-    winProbability.ts     # Lichess centipawn-to-win% sigmoid and sortable mate scaling
-    accuracy.ts           # Per-move exponential accuracy & volatility-weighted + harmonic player accuracy
-    ratingEstimator.ts    # Piecewise-linear single-game performance Elo estimator
-  classification/
-    classifyMove.ts       # 10-tier move classifier (brilliant, great, best, excellent, good, book, inaccuracy, mistake, miss, blunder)
-    material.ts           # Board material balance & piece sacrifice detection
-  coach/
-    tacticsDetector.ts    # 8 tactical motif detectors (missed mate, mate threat, lost material, hanging piece, fork, pin/skewer, missed capture, missed check)
-    coachGenerator.ts     # Natural-language move commentary & one-line game summary generator
-  config/
-    analysisConfig.ts     # Single source of truth for all tunable thresholds, formulas, and cache constants
+  routes/                       # TanStack Router SPA pages (/, /analyze, /review, /play)
+  components/
+    board/                      # ChessBoardView, BoardCanvas, EvalBar, PlayerBar, MoveNavBar
+    fx/                         # AsciiCanvas (offscreen-cached), SpotlightCard, Pills, CountUp, Burst
+    home/                       # ImportWorkbench (PGN, Chess.com, Lichess, upload) & Showcases
+    play/                       # PlayArena (White/Black/Random Max Bot match UI)
+    workspace/                  # Shell, ReviewWorkspace, SummaryPanel, EvalGraph, ReviewPanels
+    modals/                     # SettingsModal & ShortcutsModal
+  data/useReview.ts             # Primary UI hook (analyzeSample, analyzePgn, useEngineLines)
+  store/app.ts                  # UI settings & board perspective Zustand store
+  state/reviewService.ts        # Headless backend facade (analyzePgnGame, importers, retry, playBotMove)
   engine/
-    stockfish.worker.ts   # Classic Web Worker helper loading /stockfish/stockfish-19-lite-single.js
-    stockfishClient.ts    # Queued UCI client (IEngineClient / StockfishClient) with MultiPV, timeout, and AbortSignal support
-    uciParser.ts          # UCI info/bestmove parsing, White-perspective score normalization, and UCI-to-SAN PV conversion
-  import/
-    pgnParser.ts          # chess.js PGN parser, custom FEN support, and Web Crypto SHA-256 game hashing
-    chessComApi.ts        # Chess.com public archives & avatar importer
-    lichessApi.ts         # Lichess NDJSON user games importer
-  openings/
-    openingBook.ts        # Local ECO book matcher with intermediate-ply gap carryover (up to ply 30)
-    data/openings.json    # 3,865 Lichess ECO opening positions keyed by 4-field EPD
-  storage/
-    analysisCache.ts      # IndexedDB persistence keyed by <pgnHash>:d<depth>:pv<multiPv>
-  state/
-    reviewService.ts      # Headless facade for Plan 3 UI (analyzePgnGame, remote importers, evaluateRetryMove, getKeyMomentPlies, disposeReviewEngine)
-  types.ts                # Core frontend GameReview / AnalyzedMove / EngineLine contract
-  types/backend.ts        # Extended backend types (ExtendedGameReview, AnalysisProgress, RetryMoveResult, etc.)
-  data/useReview.ts       # Plan 3 React data hook (mock swap point connecting UI to reviewService.ts)
-  store/useReviewStore.ts # Zustand UI, board navigation, preview, retry, and settings store
-  components/ & screens/  # Plan 3 React UI components and screens
+    localServerClient.ts        # HybridEngineClient (/api/engine/* with StockfishPool fallback)
+    stockfishPool.ts            # Multi-worker browser WASM pool (up to 6 workers)
+    stockfishClient.ts          # Queued UCI client with MultiPV, timeout, and AbortSignal support
+    uciParser.ts                # UCI info/bestmove parser, White-perspective normalization, UCI -> SAN
+  analysis/                     # analysisPipeline.ts, winProbability.ts, accuracy.ts, ratingEstimator.ts
+  classification/               # classifyMove.ts (10 tiers), material.ts
+  coach/                        # tacticsDetector.ts (8 motifs), coachGenerator.ts
+  import/                       # pgnParser.ts (SHA-256 hash), chessComApi.ts, lichessApi.ts
+  openings/                     # openingBook.ts + data/openings.json (3,865 Lichess ECO positions)
+  storage/analysisCache.ts      # IndexedDB persistence keyed by <pgnHash>:d<depth>:pv<multiPv>
+  config/analysisConfig.ts      # Single source of truth for all tunable thresholds & constants
+  types.ts                      # Core frontend GameReview / AnalyzedMove / EngineLine contract
+  types/backend.ts              # Extended backend types (EngineMode, BotMoveResult, AnalysisProgress)
 ```
 
 ## Setup & Commands
@@ -66,22 +64,20 @@ npx tsc --noEmit   # Run strict TypeScript type-check
 4. **Cancellation & timeouts**: Each position search enforces `ANALYSIS_CONFIG.engine.positionTimeoutMs` (30s) and listens to `AbortSignal`. When aborted, `StockfishClient` sends `stop` and drains `readyok` before accepting the next position.
 5. **Normalization**: Raw Stockfish `cp` and `mate` scores (which UCI emits from the side-to-move's perspective) are normalized to White's perspective (`+` favors White, `-` favors Black), and terminal checkmate/stalemate positions (`0` legal moves / `mate 0`) are resolved cleanly in `analysisPipeline.ts`.
 
-## Connecting Plan 3 UI (`src/data/useReview.ts`) to `src/state/reviewService.ts`
+## Frontend–Backend Integration Points
 
-`src/state/reviewService.ts` provides the complete headless facade designed to replace the mock data in Plan 3 without modifying any UI components:
+`src/state/reviewService.ts` exposes the headless engine and importer facade consumed by the UI hooks and components:
 
-1. **Game Analysis (`src/data/useReview.ts` & `src/App.tsx`)**:
-   - Call `analyzePgnGame(pgnText, { depth, multiPv, signal, onProgress })` from `src/state/reviewService.ts`, passing `settings.depth` and `settings.multiPv` from `useReviewStore`.
-   - Forward `onProgress` (`phase`, `currentMove`, `totalMoves`, `percent`, `message`) into `useReviewStore.getState().setAnalysisProgress(...)`.
-   - Pass an `AbortController.signal` so the Analyzing screen's Cancel button cleanly aborts mid-analysis.
-   - `ExtendedGameReview` returned by `analyzePgnGame` is structurally assignable to `GameReview` (`src/types.ts`), so it drops straight into `useReview()`.
-   - Call `disposeReviewEngine()` on app teardown if you want to terminate the shared browser `StockfishClient` worker.
-2. **Remote Game Importers (`src/screens/HomeScreen.tsx`)**:
-   - Replace `findMockGamesByUsername(...)` with `importChessComGames(username, limit)` and `importLichessGames(username, limit)` from `src/state/reviewService.ts`.
-3. **Interactive Retry Mode (`src/components/BoardView.tsx`)**:
-   - Use `evaluateRetryMove(currentMove, sourceSquare, targetSquare, promotion)` to validate legality, detect exact best moves (`isBest`), recognize strong MultiPV alternatives within `retryAcceptableMaxWinLoss` (`isAcceptable`), and surface `feedback`.
-4. **Key Moments (`src/store/useReviewStore.ts`)**:
-   - Use `getKeyMomentPlies(review.moves)` to retrieve all 1-indexed plies marked `isKeyMoment`.
+1. **Game Analysis & Live Lines (`src/data/useReview.ts`)**:
+   - `useReviewStore` runs `analyzePgnGame(pgn, { depth, multiPv, signal, onProgress })`, streaming progress into `src/routes/analyze.tsx` and supporting `AbortController` cancellation.
+   - `useEngineLines(fen, count)` runs `evaluatePositionLive` with an in-memory FEN cache (`liveLineCache`, 300 entries) for zero-latency What-If exploration and line previews.
+   - `disposeReviewEngine()` runs on unmount in `src/routes/__root.tsx` to terminate worker processes cleanly.
+2. **Remote Game Importers (`src/components/home/ImportWorkbench.tsx`)**:
+   - Calls `importChessComGames(username, 20)` and `importLichessGames(username, 20)` from `src/state/reviewService.ts`.
+3. **Interactive Retry & Key Moments (`src/components/workspace/ReviewWorkspace.tsx`)**:
+   - Calls `evaluateRetryMove(current, from, to, promotion)` to accept both exact best moves and strong MultiPV alternatives within `retryAcceptableMaxWinLoss`.
+4. **Max-Level Bot (`src/components/play/PlayArena.tsx`)**:
+   - Calls `playBotMove(fen, { depth, movetimeMs, signal })` (`MultiPV = 1`, `Skill Level = 20`, `UCI_LimitStrength = false`) and `getEngineCapabilities()`.
 
 ## Tunable Thresholds (`src/config/analysisConfig.ts`)
 

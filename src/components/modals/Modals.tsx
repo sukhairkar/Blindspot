@@ -1,0 +1,150 @@
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
+import { Pills } from "@/components/fx";
+import { cn } from "@/lib/utils";
+import {
+  BOARD_THEMES,
+  PIECE_STYLES,
+  useApp,
+  type BoardThemeId,
+  type PieceStyleId,
+  type Settings,
+} from "@/store/app";
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-3">
+      <div className="min-w-0">
+        <div className="text-sm font-medium">{label}</div>
+        {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
+export function SettingsModal() {
+  const open = useApp((s) => s.settingsOpen);
+  const setOpen = useApp((s) => s.setSettingsOpen);
+  const settings = useApp((s) => s.settings);
+  const set = useApp((s) => s.setSettings);
+  const toggles: { key: "arrows" | "coach" | "sound"; label: string; hint: string }[] = [
+    { key: "arrows", label: "Best move arrows", hint: "Draw the engine's suggestion on the board" },
+    { key: "coach", label: "Coach commentary", hint: "Show the coach's note for each move" },
+    { key: "sound", label: "Sound effects", hint: "Soft clicks for moves and captures" },
+  ];
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="glass max-h-[90dvh] overflow-y-auto rounded-3xl sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl">Settings</DialogTitle>
+          <DialogDescription>Engine options apply to the next game you analyze.</DialogDescription>
+        </DialogHeader>
+        <div className="divide-y divide-border">
+          <Row label="Engine depth" hint="Deeper is slower but sees further">
+            <Pills
+              label="Engine depth"
+              size="sm"
+              value={String(settings.depth)}
+              onChange={(v) => set({ depth: Number(v) as Settings["depth"] })}
+              options={[12, 16, 20].map((d) => ({ value: String(d), label: String(d) }))}
+            />
+          </Row>
+          <Row label="Engine lines" hint="How many candidate moves to show">
+            <Pills
+              label="Engine lines"
+              size="sm"
+              value={String(settings.lines)}
+              onChange={(v) => set({ lines: Number(v) })}
+              options={[1, 2, 3, 4, 5].map((d) => ({ value: String(d), label: String(d) }))}
+            />
+          </Row>
+          {toggles.map((t) => (
+            <Row key={t.key} label={t.label} hint={t.hint}>
+              <Switch
+                aria-label={t.label}
+                checked={settings[t.key]}
+                onCheckedChange={(v) => set({ [t.key]: v })}
+              />
+            </Row>
+          ))}
+          <div className="py-3">
+            <div className="mb-2 text-sm font-medium">Board theme</div>
+            <div className="grid grid-cols-4 gap-2">
+              {(Object.keys(BOARD_THEMES) as BoardThemeId[]).map((id) => {
+                const t = BOARD_THEMES[id];
+                const active = settings.boardTheme === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={`${t.name} board theme`}
+                    onClick={() => set({ boardTheme: id })}
+                    className={cn(
+                      "rounded-xl border p-1.5 text-xs transition-all",
+                      active ? "border-emerald shadow-[var(--glow-emerald)]" : "border-border hover:border-foreground/30",
+                    )}
+                  >
+                    <span
+                      className="mb-1 block aspect-square rounded-lg"
+                      style={{ background: `repeating-conic-gradient(${t.dark} 0 25%, ${t.light} 0 50%) 0 0 / 50% 50%` }}
+                    />
+                    {t.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <Row label="Piece style">
+            <Pills
+              label="Piece style"
+              size="sm"
+              value={settings.pieceStyle}
+              onChange={(v) => set({ pieceStyle: v })}
+              options={(Object.keys(PIECE_STYLES) as PieceStyleId[]).map((id) => ({
+                value: id,
+                label: PIECE_STYLES[id].name,
+              }))}
+            />
+          </Row>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const SHORTCUTS: [string, string][] = [
+  ["← / →", "Previous / next move"],
+  ["Home / End", "Jump to start / end"],
+  ["Space", "Auto-play the game"],
+  ["F", "Flip the board"],
+  ["K", "Key moments only"],
+  ["R", "Retry the current move"],
+  ["B", "Preview the best move"],
+  ["?", "Show this list"],
+  ["Esc", "Back to the game"],
+];
+
+export function ShortcutsModal() {
+  const open = useApp((s) => s.shortcutsOpen);
+  const setOpen = useApp((s) => s.setShortcutsOpen);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="glass rounded-3xl sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl">Keyboard shortcuts</DialogTitle>
+          <DialogDescription>Available while reviewing a game.</DialogDescription>
+        </DialogHeader>
+        <ul className="divide-y divide-border">
+          {SHORTCUTS.map(([keys, what]) => (
+            <li key={keys} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-2.5 text-sm">
+              <span className="text-muted-foreground">{what}</span>
+              <kbd className="rounded-md border border-border bg-background px-2 py-1 font-mono text-xs">{keys}</kbd>
+            </li>
+          ))}
+        </ul>
+      </DialogContent>
+    </Dialog>
+  );
+}

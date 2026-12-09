@@ -4,7 +4,6 @@ import type {
   EngineLine,
   GameReview,
   PlayerSummary,
-  ReviewSettings,
 } from "../types";
 
 export type {
@@ -13,7 +12,6 @@ export type {
   EngineLine,
   GameReview,
   PlayerSummary,
-  ReviewSettings,
 };
 
 export type AnalysisDepth = 12 | 16 | 20;

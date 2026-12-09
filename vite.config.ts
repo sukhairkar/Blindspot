@@ -14,4 +14,17 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("openings.json")) return "openings";
+          if (id.includes("framer-motion")) return "motion";
+          if (id.includes("@tanstack/")) return "tanstack";
+          if (id.includes("react-chessboard") || id.includes("chess.js")) return "chess";
+          if (id.includes("lucide-react")) return "icons";
+        },
+      },
+    },
+  },
 });

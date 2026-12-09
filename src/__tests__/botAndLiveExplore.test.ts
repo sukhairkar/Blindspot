@@ -1,12 +1,16 @@
+// @vitest-environment jsdom
+import { QueryClient } from "@tanstack/react-query";
+import { createMemoryHistory, createRouter, rootRouteId } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
-import { Chess } from "chess.js";
 import type { IEngineClient } from "../engine/stockfishClient";
 import { playBotMove, evaluatePositionLive } from "../state/reviewService";
-import { useBotGameStore } from "../store/useBotGameStore";
-import { useReviewStore } from "../store/useReviewStore";
-import { buildLiveCacheKey } from "../hooks/useLiveExploration";
-import { STARTING_FEN, playSanFromFen } from "../utils/chessHelpers";
+import { useApp } from "../store/app";
+import { evalFromLines } from "../data/useReview";
+import { routeTree } from "../routeTree.gen";
 import type { EngineAnalyzeOptions, PositionAnalysis } from "../types/backend";
+
+const STARTING_FEN =
+  "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 function createMockEngine(
   handler: (fen: string, options: EngineAnalyzeOptions) => PositionAnalysis
@@ -70,7 +74,7 @@ describe("playBotMove & evaluatePositionLive", () => {
     expect(result).toBeNull();
   });
 
-  it("returns top 3 lines from evaluatePositionLive", async () => {
+  it("returns top 3 lines from evaluatePositionLive and evalFromLines", async () => {
     const engine = createMockEngine((fen, options) => ({
       fen,
       depth: options.depth,
@@ -90,126 +94,38 @@ describe("playBotMove & evaluatePositionLive", () => {
 
     expect(res.lines).toHaveLength(3);
     expect(res.lines.map((l) => l.san[0])).toEqual(["e4", "d4", "c4"]);
+    expect(evalFromLines(res.lines, STARTING_FEN)).toEqual({ cp: 24, mate: null });
   });
 });
 
-describe("useBotGameStore", () => {
-  it("supports White, Black, and Random side selection", () => {
-    const store = useBotGameStore.getState();
-
-    store.setSideChoice("w");
-    store.startNewMatch();
-    expect(useBotGameStore.getState().playerColor).toBe("w");
-    expect(useBotGameStore.getState().boardOrientation).toBe("white");
-
-    store.setSideChoice("b");
-    store.startNewMatch();
-    expect(useBotGameStore.getState().playerColor).toBe("b");
-    expect(useBotGameStore.getState().boardOrientation).toBe("black");
-    // Human cannot move when it is White's (bot's) turn
-    expect(useBotGameStore.getState().applyHumanMove("e7", "e5")).toBeNull();
-
-    store.setSideChoice("random");
-    store.startNewMatch(() => 0.2);
-    expect(useBotGameStore.getState().playerColor).toBe("w");
-    store.startNewMatch(() => 0.8);
-    expect(useBotGameStore.getState().playerColor).toBe("b");
-  });
-
-  it("plays human + bot moves, detects checkmate, and exports valid PGN", () => {
-    const store = useBotGameStore.getState();
-    store.setSideChoice("w");
-    store.startNewMatch();
-
-    const m1 = store.applyHumanMove("f2", "f3");
-    expect(m1?.san).toBe("f3");
-
-    const chess = new Chess(useBotGameStore.getState().fen);
-    const e5 = chess.move("e5");
-    store.applyBotMove({
-      uci: "e7e5",
-      san: e5.san,
-      from: "e7",
-      to: "e5",
-      fenAfter: chess.fen(),
-      eval: { cp: -40, mate: null },
-      depth: 22,
+describe("App store & TanStack routes", () => {
+  it("matches all Blindspot routes (/, /analyze, /review, /play)", () => {
+    const router = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+      context: { queryClient: new QueryClient() },
     });
 
-    const m3 = store.applyHumanMove("g2", "g4");
-    expect(m3?.san).toBe("g4");
-
-    const chessAfterG4 = new Chess(useBotGameStore.getState().fen);
-    const qh4 = chessAfterG4.move("Qh4#");
-    store.applyBotMove({
-      uci: "d8h4",
-      san: qh4.san,
-      from: "d8",
-      to: "h4",
-      fenAfter: chessAfterG4.fen(),
-      eval: { cp: null, mate: -1 },
-      depth: 22,
-    });
-
-    const finalState = useBotGameStore.getState();
-    expect(finalState.status).toBe("gameover");
-    expect(finalState.result).toBe("0-1");
-    expect(finalState.resultReason).toBe("Checkmate");
-
-    const pgn = finalState.exportPgn();
-    const verifier = new Chess();
-    verifier.loadPgn(pgn);
-    expect(verifier.history()).toEqual(["f3", "e5", "g4", "Qh4#"]);
+    for (const path of ["/", "/analyze", "/review", "/play"]) {
+      const matches = router.matchRoutes(path);
+      expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
+    }
   });
 
-  it("handles resign and draw offers based on evaluation", () => {
-    const store = useBotGameStore.getState();
-    store.setSideChoice("w");
-    store.startNewMatch();
+  it("updates settings, perspective, flip, and key moments in useApp", () => {
+    const s = useApp.getState();
+    s.setPerspective("b");
+    expect(useApp.getState().perspective).toBe("b");
+    expect(useApp.getState().flipped).toBe(false);
 
-    // Resign
-    store.resignMatch();
-    expect(useBotGameStore.getState().status).toBe("gameover");
-    expect(useBotGameStore.getState().result).toBe("0-1");
-    expect(useBotGameStore.getState().resultReason).toBe("Resignation");
+    s.toggleFlip();
+    expect(useApp.getState().flipped).toBe(true);
 
-    // Draw offer declined before 10 plies
-    store.startNewMatch();
-    expect(store.offerDraw()).toBe(false);
-    expect(useBotGameStore.getState().drawFeedback).toContain("5 full moves");
-  });
-});
+    s.toggleKeyMoments();
+    expect(useApp.getState().keyMomentsOnly).toBe(true);
 
-describe("What-If live cache & SAN helper", () => {
-  it("hydrates playExplorationMove immediately when livePositionCache has top 3 lines", () => {
-    const store = useReviewStore.getState();
-    store.exitExploration();
-
-    const played = playSanFromFen(STARTING_FEN, "e4");
-    expect(played).not.toBeNull();
-    if (!played) return;
-
-    const multiPv = Math.max(3, store.settings.multiPv);
-    const cacheKey = buildLiveCacheKey(
-      played.fenAfter,
-      store.settings.depth,
-      multiPv
-    );
-    store.setLivePositionAnalysis(cacheKey, {
-      eval: { cp: 22, mate: null },
-      lines: [
-        { rank: 1, evalCp: 22, mate: null, san: ["c5", "Nf3"] },
-        { rank: 2, evalCp: 24, mate: null, san: ["e5", "Nf3"] },
-        { rank: 3, evalCp: 28, mate: null, san: ["e6", "d4"] },
-      ],
-    });
-
-    store.playExplorationMove(0, STARTING_FEN, { cp: 20, mate: null }, played);
-
-    const exp = useReviewStore.getState().exploration;
-    expect(exp?.isAnalyzing).toBe(false);
-    expect(exp?.moves[0]?.lines).toHaveLength(3);
-    expect(exp?.moves[0]?.lines.map((l) => l.san[0])).toEqual(["c5", "e5", "e6"]);
-    store.exitExploration();
+    s.setSettings({ depth: 20, lines: 5 });
+    expect(useApp.getState().settings.depth).toBe(20);
+    expect(useApp.getState().settings.lines).toBe(5);
   });
 });

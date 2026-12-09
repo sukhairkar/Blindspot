@@ -1,6 +1,6 @@
 import { Chess } from "chess.js";
 import { ANALYSIS_CONFIG } from "../config/analysisConfig";
-import { analyzeGame, type AnalyzeGameOptions } from "../analysis/analysisPipeline";
+import type { AnalyzeGameOptions } from "../analysis/analysisPipeline";
 import { computeWinPercentDrop } from "../analysis/winProbability";
 import { type IEngineClient } from "../engine/stockfishClient";
 import { HybridEngineClient } from "../engine/localServerClient";
@@ -36,7 +36,10 @@ export async function analyzePgnGame(
   pgnText: string,
   options: AnalyzeGameOptions = {}
 ): Promise<ExtendedGameReview> {
-  const engineClient = options.engineClient ?? getSharedEnginePool();
+  const [{ analyzeGame }, engineClient] = await Promise.all([
+    import("../analysis/analysisPipeline"),
+    Promise.resolve(options.engineClient ?? getSharedEnginePool()),
+  ]);
   return analyzeGame(pgnText, {
     ...options,
     engineClient,

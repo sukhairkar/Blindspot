@@ -25,7 +25,7 @@ import {
   evaluateRetryMove,
   getKeyMomentPlies,
 } from "../state/reviewService";
-import { useReviewStore } from "../store/useReviewStore";
+import { evalFromLines } from "../data/useReview";
 import { clearAnalysisCache } from "../storage/analysisCache";
 import type {
   AnalysisProgress,
@@ -559,14 +559,12 @@ describe("analysisPipeline & reviewService integration", () => {
     expect(serviceReview.moves).toHaveLength(4);
   });
 
-  it("supports live what-if exploration evaluation and variation branching in useReviewStore", async () => {
+  it("supports live what-if evaluation via evaluatePositionLive and evalFromLines", async () => {
     const startFen =
       "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     const c1 = new Chess(startFen);
-    const m1 = c1.move("d4");
+    c1.move("d4");
     const fenAfterD4 = c1.fen();
-    const m2 = c1.move("d5");
-    const fenAfterD5 = c1.fen();
 
     const { client } = createMockEngine((fen, options) => {
       if (fen === fenAfterD4) {
@@ -574,7 +572,11 @@ describe("analysisPipeline & reviewService integration", () => {
           fen,
           depth: options.depth,
           bestMoveUci: "d7d5",
-          lines: [makeLine(fen, 1, 35, null, ["d7d5", "c2c4"])],
+          lines: [
+            makeLine(fen, 1, 35, null, ["d7d5", "c2c4"]),
+            makeLine(fen, 2, 32, null, ["g8f6", "c2c4"]),
+            makeLine(fen, 3, 28, null, ["e7e6", "c2c4"]),
+          ],
         };
       }
       return {
@@ -587,59 +589,13 @@ describe("analysisPipeline & reviewService integration", () => {
 
     const live1 = await evaluatePositionLive(fenAfterD4, {
       depth: 12,
-      multiPv: 1,
+      multiPv: 3,
       engineClient: client,
     });
     expect(live1.eval).toEqual({ cp: 35, mate: null });
+    expect(live1.lines).toHaveLength(3);
     expect(live1.lines[0].san).toEqual(["d5", "c4"]);
-
-    // Store branching: play d4 -> d5 -> step back to d4 -> branch with Nf6 -> exit
-    const store = useReviewStore.getState();
-    store.exitExploration();
-    store.playExplorationMove(0, startFen, { cp: 20, mate: null }, {
-      san: m1.san,
-      uci: `${m1.from}${m1.to}`,
-      from: m1.from,
-      to: m1.to,
-      fenBefore: startFen,
-      fenAfter: fenAfterD4,
-    });
-    store.setExplorationAnalysis(fenAfterD4, live1.eval, live1.lines);
-    store.playExplorationMove(0, fenAfterD4, live1.eval, {
-      san: m2.san,
-      uci: `${m2.from}${m2.to}`,
-      from: m2.from,
-      to: m2.to,
-      fenBefore: fenAfterD4,
-      fenAfter: fenAfterD5,
-    });
-
-    expect(useReviewStore.getState().exploration?.moves).toHaveLength(2);
-    expect(useReviewStore.getState().exploration?.stepIndex).toBe(1);
-
-    // Step back to move 0 (d4), then branch with Nf6
-    useReviewStore.getState().stepExploration(-1);
-    expect(useReviewStore.getState().exploration?.stepIndex).toBe(0);
-
-    const cBranch = new Chess(fenAfterD4);
-    const mBranch = cBranch.move("Nf6");
-    useReviewStore.getState().playExplorationMove(0, fenAfterD4, live1.eval, {
-      san: mBranch.san,
-      uci: `${mBranch.from}${mBranch.to}`,
-      from: mBranch.from,
-      to: mBranch.to,
-      fenBefore: fenAfterD4,
-      fenAfter: cBranch.fen(),
-    });
-    expect(
-      useReviewStore.getState().exploration?.moves.map((m) => m.san)
-    ).toEqual(["d4", "Nf6"]);
-
-    // Stepping back past move 0 exits exploration back to the game
-    useReviewStore.getState().stepExploration(-1);
-    expect(useReviewStore.getState().exploration?.stepIndex).toBe(0);
-    useReviewStore.getState().stepExploration(-1);
-    expect(useReviewStore.getState().exploration).toBeNull();
+    expect(evalFromLines(live1.lines, fenAfterD4)).toEqual({ cp: 35, mate: null });
   });
 
   it("uses StockfishPool parallel workers, movetime caps, and fast opening-book pass", async () => {
