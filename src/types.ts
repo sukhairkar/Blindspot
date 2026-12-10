@@ -1,6 +1,10 @@
 // Blindspot data contract. The UI is built strictly against these types;
 // a real Stockfish backend only has to produce a `GameReview`.
 
+import type { CoachId } from "./coach/coaches";
+
+export type { CoachId };
+
 export type Classification =
   | "brilliant"
   | "great"
@@ -33,6 +37,7 @@ export type AnalyzedMove = {
   bestMoveUci: string;
   lines: EngineLine[];
   coachText?: string;
+  coachComments?: Record<CoachId, string>;
   openingName?: string;
   isKeyMoment: boolean;
 };
@@ -51,5 +56,6 @@ export type GameReview = {
   black: PlayerSummary;
   result: string;
   coachSummary: string;
+  coachSummaries?: Record<CoachId, string>;
   moves: AnalyzedMove[];
 };

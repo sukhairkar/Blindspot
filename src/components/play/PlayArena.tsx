@@ -7,7 +7,9 @@ import { toast } from "sonner";
 import { ChessBoardView, type BoardMove } from "@/components/board/ChessBoardView";
 import { EvalBar, MoveNavBar, PlayerBar } from "@/components/board/parts";
 import { Burst, cta, Pills, SpotlightCard } from "@/components/fx";
+import { CoachBubble } from "@/components/workspace/SummaryPanel";
 import { Switch } from "@/components/ui/switch";
+import { generateBotCoachReaction } from "@/coach/personas";
 import { evalFromLines, useEngineLines, useReview } from "@/data/useReview";
 import {
   evaluatePositionLive,
@@ -39,6 +41,9 @@ export function PlayArena() {
   const navigate = useNavigate();
   const { analyzePgn } = useReview();
   const sound = useApp((s) => s.settings.sound);
+  const coachInBot = useApp((s) => s.settings.coachInBot);
+  const setSettings = useApp((s) => s.setSettings);
+  const coachId = useApp((s) => s.coachId);
   const flipped = useApp((s) => s.flipped);
 
   const [phase, setPhase] = useState<"setup" | "playing" | "over">("setup");
@@ -78,6 +83,42 @@ export function PlayArena() {
 
   const peekLines = useEngineLines(peek ? shownFen : null, 1);
   const peekEval = evalFromLines(peekLines, shownFen) ?? { cp: 15, mate: null };
+
+  const botCoachText = useMemo(() => {
+    if (!coachInBot) return null;
+    const last = history[history.length - 1];
+    if (!last) {
+      return generateBotCoachReaction(
+        {
+          ply: 0,
+          san: "",
+          isUserMove: false,
+          isCapture: false,
+          isCheck: false,
+          isCheckmate: false,
+          evalCpFromUser: 0,
+          mateFromUser: null,
+        },
+        coachId,
+      );
+    }
+    const moverColor = history.length % 2 === 1 ? "w" : "b";
+    const cp = lastBotEval.cp;
+    const mate = lastBotEval.mate;
+    return generateBotCoachReaction(
+      {
+        ply: history.length,
+        san: last.san,
+        isUserMove: moverColor === side,
+        isCapture: last.san.includes("x"),
+        isCheck: last.san.includes("+"),
+        isCheckmate: last.san.includes("#"),
+        evalCpFromUser: cp === null ? null : side === "w" ? cp : -cp,
+        mateFromUser: mate === null ? null : side === "w" ? mate : -mate,
+      },
+      coachId,
+    );
+  }, [coachId, coachInBot, history, lastBotEval.cp, lastBotEval.mate, side]);
 
   function finish(o: Outcome) {
     setOutcome(o);
@@ -365,6 +406,8 @@ export function PlayArena() {
           )}
         </AnimatePresence>
 
+        {botCoachText && <CoachBubble text={botCoachText} />}
+
         <ol aria-label="Move history" className="min-h-32 grow overflow-y-auto rounded-2xl border border-border bg-background/40 p-2 lg:min-h-0">
           {pairs.length === 0 && <li className="p-3 text-sm text-muted-foreground">{side === "w" ? "Make your first move." : "The bot opens the game."}</li>}
           {pairs.map(([w, b], i) => (
@@ -397,6 +440,16 @@ export function PlayArena() {
             {peek && <span className="ml-2 font-mono text-xs text-emerald">{formatEval(peekEval)}</span>}
           </span>
           <Switch aria-label="Eval Peek" checked={peek} onCheckedChange={setPeek} />
+        </label>
+
+        <label className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-border bg-foreground/[0.03] px-3 py-2 text-sm">
+          <Sparkles className="size-4 text-muted-foreground" />
+          <span className="min-w-0">Coach reactions</span>
+          <Switch
+            aria-label="Coach reactions"
+            checked={coachInBot}
+            onCheckedChange={(v) => setSettings({ coachInBot: v })}
+          />
         </label>
 
         <div className="grid grid-cols-2 gap-2">

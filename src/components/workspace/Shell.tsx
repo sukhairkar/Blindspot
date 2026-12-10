@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Emblem, Pills, Wordmark } from "@/components/fx";
+import { getCoach } from "@/coach/coaches";
 import { Switch } from "@/components/ui/switch";
 import { useReview } from "@/data/useReview";
 import { cn } from "@/lib/utils";
@@ -133,6 +134,18 @@ function Rail({ active, onNavigate }: { active: Active; onNavigate: () => void }
       )}
 
       <div className="mt-auto pt-4">
+        <button
+          type="button"
+          className={itemClass(false)}
+          onClick={() => app.setCoachPickerOpen(true)}
+        >
+          <img
+            src={getCoach(app.coachId).avatarUrl}
+            alt={getCoach(app.coachId).name}
+            className="size-4 rounded-full object-cover"
+          />
+          <span className="truncate">Coach: {getCoach(app.coachId).name}</span>
+        </button>
         <button type="button" className={itemClass(false)} onClick={() => app.setShortcutsOpen(true)}>
           <Keyboard className="size-4" /> <span className="truncate">Keyboard Shortcuts</span> <Kbd>?</Kbd>
         </button>

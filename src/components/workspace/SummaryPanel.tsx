@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, Play, Trophy } from "lucide-react";
 import { useState } from "react";
 import type { GameReview, PlayerSummary } from "@/types";
+import { getCoach } from "@/coach/coaches";
 import { Avatar } from "@/components/board/parts";
 import { ClassificationBadge } from "@/components/ClassificationBadge";
 import { CountUp, cta } from "@/components/fx";
@@ -10,42 +11,66 @@ import { CLASSIFICATION_META, CLASSIFICATION_ORDER } from "@/lib/classification"
 import { cn } from "@/lib/utils";
 import { useApp } from "@/store/app";
 
-/** Illustrated coach: an owl in a headset. */
-export function CoachAvatar({ size = 52 }: { size?: number }) {
+/** Active AI coach portrait with subtle mood framing; clicking opens the coach picker. */
+export function CoachAvatar({ size = 52, tone }: { size?: number; tone?: string }) {
+  const coachId = useApp((s) => s.coachId);
+  const openCoachPicker = useApp((s) => s.setCoachPickerOpen);
+  const coach = getCoach(coachId);
+  const ring = tone ?? coach.accent;
+
   return (
-    <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden className="shrink-0">
-      <circle cx="32" cy="32" r="31" fill="var(--emerald)" opacity=".18" />
-      <path d="M14 26c0-12 8-18 18-18s18 6 18 18v12c0 10-8 17-18 17s-18-7-18-17Z" fill="var(--surface)" stroke="var(--ivory)" strokeWidth="2" />
-      <path d="m16 14 7 7M48 14l-7 7" stroke="var(--ivory)" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="24.5" cy="29" r="7" fill="var(--ivory)" />
-      <circle cx="39.5" cy="29" r="7" fill="var(--ivory)" />
-      <circle cx="25.5" cy="30" r="3" fill="var(--background)" />
-      <circle cx="38.5" cy="30" r="3" fill="var(--background)" />
-      <path d="m32 34-3.5 6h7Z" fill="var(--brass)" />
-      <path d="M12 30v-5a20 20 0 0 1 40 0v5" fill="none" stroke="var(--emerald)" strokeWidth="3" strokeLinecap="round" />
-      <rect x="8" y="27" width="7" height="12" rx="3.5" fill="var(--emerald)" />
-      <rect x="49" y="27" width="7" height="12" rx="3.5" fill="var(--emerald)" />
-      <path d="M52 39c0 6-5 9-11 9" fill="none" stroke="var(--emerald)" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
+    <button
+      type="button"
+      onClick={() => openCoachPicker(true)}
+      aria-label={`Active coach: ${coach.name}. Click to switch`}
+      className="relative shrink-0 rounded-2xl transition-transform hover:scale-105"
+      style={{
+        width: size,
+        height: size,
+        boxShadow: `0 0 20px -6px ${ring}`,
+      }}
+    >
+      <img
+        src={coach.avatarUrl}
+        alt={coach.name}
+        width={size}
+        height={size}
+        className="size-full rounded-2xl border-2 object-cover"
+        style={{ borderColor: ring }}
+      />
+    </button>
   );
 }
 
 export function CoachBubble({ text, tone }: { text: string; tone?: string }) {
+  const coachId = useApp((s) => s.coachId);
+  const coach = getCoach(coachId);
+  const borderTone = tone ?? coach.accent;
+
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
-      <motion.div animate={{ y: [0, -3, 0] }} transition={{ duration: 3, repeat: Infinity }}>
-        <CoachAvatar />
+      <motion.div
+        animate={coach.id === "klara" ? { y: [0, -3, 0] } : undefined}
+        transition={{ duration: 3, repeat: Infinity }}
+      >
+        <CoachAvatar tone={borderTone} />
       </motion.div>
       <AnimatePresence mode="wait">
         <motion.div
-          key={text}
+          key={`${coach.id}:${text}`}
           initial={{ opacity: 0, scale: 0.92, x: -8 }}
           animate={{ opacity: 1, scale: 1, x: 0 }}
           exit={{ opacity: 0, scale: 0.96 }}
           transition={{ type: "spring", stiffness: 380, damping: 26 }}
           className="relative origin-left rounded-2xl rounded-tl-sm border border-border bg-foreground/[0.06] p-3 text-sm leading-relaxed"
-          style={tone ? { borderColor: `${tone}66` } : {}}
+          style={{ borderColor: `${borderTone}66` }}
         >
+          <div className="mb-1 flex items-center gap-2">
+            <span className="font-display text-xs font-bold" style={{ color: coach.accent }}>
+              {coach.name}
+            </span>
+            <span className="font-mono text-[10px] text-muted-foreground">{coach.role}</span>
+          </div>
           {text}
         </motion.div>
       </AnimatePresence>
@@ -94,13 +119,15 @@ export function SummaryPanel({
   onStart: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const coachId = useApp((s) => s.coachId);
   const perspective = useApp((s) => s.perspective);
   const setPerspective = useApp((s) => s.setPerspective);
   const rows = expanded ? CLASSIFICATION_ORDER : CLASSIFICATION_ORDER.filter((c) => (COLLAPSED as readonly string[]).includes(c));
+  const summaryText = review.coachSummaries?.[coachId] ?? review.coachSummary;
 
   return (
     <div className="space-y-4">
-      <CoachBubble text={review.coachSummary} />
+      <CoachBubble text={summaryText} />
 
       <EvalGraph moves={review.moves} currentPly={currentPly} onSelect={onSelectPly} />
 

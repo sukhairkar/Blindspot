@@ -1,5 +1,7 @@
+import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { COACH_LIST } from "@/coach/coaches";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Pills } from "@/components/fx";
@@ -60,10 +62,11 @@ export function SettingsModal() {
       setClearingCache(false);
     }
   }
-  const toggles: { key: "arrows" | "coach" | "sound"; label: string; hint: string }[] = [
+  const toggles: { key: "arrows" | "coach" | "coachInBot" | "sound"; label: string; hint: string }[] = [
     { key: "arrows", label: "Best move arrows", hint: "Draw the engine's suggestion on the board" },
-    { key: "coach", label: "Coach commentary", hint: "Show the coach's note for each move" },
-    { key: "sound", label: "Sound effects", hint: "Soft clicks for moves and captures" },
+    { key: "coach", label: "Coach commentary", hint: "Show Klara or Rei's note on each move" },
+    { key: "coachInBot", label: "Coach in Max Bot", hint: "Show live coach reactions while playing the bot" },
+    { key: "sound", label: "Sound effects", hint: "Crisp board sounds for moves and captures" },
   ];
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -193,6 +196,84 @@ export function ShortcutsModal() {
             </li>
           ))}
         </ul>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function CoachPickerModal() {
+  const open = useApp((s) => s.coachPickerOpen);
+  const setOpen = useApp((s) => s.setCoachPickerOpen);
+  const coachId = useApp((s) => s.coachId);
+  const setCoachId = useApp((s) => s.setCoachId);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="glass max-h-[90dvh] overflow-y-auto rounded-3xl sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl">Choose your AI Coach</DialogTitle>
+          <DialogDescription>
+            Switch anytime—commentary updates immediately across Game Review and Max Bot.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {COACH_LIST.map((c) => {
+            const active = c.id === coachId;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setCoachId(c.id);
+                  setOpen(false);
+                  toast.success(`Coach switched to ${c.name}`);
+                }}
+                className={cn(
+                  "flex flex-col rounded-2xl border p-4 text-left transition-all",
+                  active
+                    ? "bg-foreground/[0.06]"
+                    : "border-border bg-foreground/[0.02] hover:border-foreground/30",
+                )}
+                style={
+                  active
+                    ? { borderColor: c.accent, boxShadow: `0 0 28px -8px ${c.accent}` }
+                    : undefined
+                }
+              >
+                <div className="flex items-center gap-3">
+                  <img
+                    src={c.avatarUrl}
+                    alt={c.name}
+                    className="size-16 shrink-0 rounded-2xl border object-cover"
+                    style={{ borderColor: `${c.accent}88` }}
+                  />
+                  <div className="min-w-0 grow">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display text-lg font-bold">{c.name}</span>
+                      {active && (
+                        <span
+                          className="inline-flex size-5 items-center justify-center rounded-full text-background"
+                          style={{ background: c.accent }}
+                        >
+                          <Check className="size-3.5" />
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-mono text-[11px] text-muted-foreground">{c.role}</div>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground">{c.tagline}</p>
+                <blockquote
+                  className="mt-3 rounded-xl border border-border bg-background/60 p-2.5 text-xs leading-relaxed italic text-foreground/90"
+                  style={{ borderLeftColor: c.accent, borderLeftWidth: 3 }}
+                >
+                  &ldquo;{c.sampleQuote}&rdquo;
+                </blockquote>
+              </button>
+            );
+          })}
+        </div>
       </DialogContent>
     </Dialog>
   );

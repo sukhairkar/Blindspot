@@ -10,7 +10,7 @@ import { MotionConfig } from "framer-motion";
 import { useEffect } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
-import { SettingsModal, ShortcutsModal } from "@/components/modals/Modals";
+import { CoachPickerModal, SettingsModal, ShortcutsModal } from "@/components/modals/Modals";
 import { disposeReviewEngine } from "@/state/reviewService";
 
 function NotFoundComponent() {
@@ -92,6 +92,7 @@ function RootComponent() {
         <Outlet />
         <SettingsModal />
         <ShortcutsModal />
+        <CoachPickerModal />
         <Toaster theme="dark" position="top-center" />
       </MotionConfig>
     </QueryClientProvider>

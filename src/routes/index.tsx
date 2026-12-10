@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
-import { Bot, Play, SlidersHorizontal } from "lucide-react";
+import { Bot, Check, Play, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import portrait from "@/assets/fischer-portrait.jpg.asset.json";
+import { COACH_LIST, getCoach } from "@/coach/coaches";
 import { ClassificationBadge } from "@/components/ClassificationBadge";
 import { AsciiCanvas } from "@/components/fx/AsciiCanvas";
 import { cta, Emblem, SpotlightCard, Wordmark } from "@/components/fx";
@@ -54,6 +55,10 @@ function Index() {
   const { analyzeSample } = useReview();
   const settings = useApp((s) => s.settings);
   const openSettings = useApp((s) => s.setSettingsOpen);
+  const coachId = useApp((s) => s.coachId);
+  const setCoachId = useApp((s) => s.setCoachId);
+  const openCoachPicker = useApp((s) => s.setCoachPickerOpen);
+  const activeCoach = getCoach(coachId);
   const [chip, setChip] = useState<Classification>("brilliant");
 
   return (
@@ -75,6 +80,20 @@ function Index() {
             <Wordmark className="truncate" />
           </Link>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openCoachPicker(true)}
+              aria-label={`Active coach: ${activeCoach.name}. Click to switch`}
+              className="flex h-10 items-center gap-2 rounded-full border border-border bg-foreground/5 pr-3 pl-1.5 text-xs font-semibold transition-colors hover:border-foreground/30"
+            >
+              <img
+                src={activeCoach.avatarUrl}
+                alt={activeCoach.name}
+                className="size-7 rounded-full border object-cover"
+                style={{ borderColor: activeCoach.accent }}
+              />
+              <span className="hidden sm:inline">{activeCoach.name}</span>
+            </button>
             <button
               type="button"
               onClick={() => openSettings(true)}
@@ -146,6 +165,57 @@ function Index() {
                   <SlidersHorizontal className="size-4" /> Engine options
                 </button>
               </motion.div>
+
+              <div className="mt-6">
+                <div className="mb-2 font-mono text-[10px] tracking-widest text-muted-foreground uppercase">
+                  Review Coach
+                </div>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {COACH_LIST.map((c) => {
+                    const selected = c.id === coachId;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => setCoachId(c.id)}
+                        className={cn(
+                          "group grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl border p-2.5 text-left transition-all",
+                          selected
+                            ? "bg-foreground/[0.06]"
+                            : "border-border bg-background/40 hover:border-foreground/30",
+                        )}
+                        style={
+                          selected
+                            ? { borderColor: c.accent, boxShadow: `0 0 24px -10px ${c.accent}` }
+                            : undefined
+                        }
+                      >
+                        <img
+                          src={c.avatarUrl}
+                          alt={c.name}
+                          className="size-12 shrink-0 rounded-xl border object-cover"
+                          style={{ borderColor: `${c.accent}88` }}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="font-display text-sm font-bold">{c.name}</span>
+                            {selected && (
+                              <span
+                                className="inline-flex size-4 items-center justify-center rounded-full text-background"
+                                style={{ background: c.accent }}
+                              >
+                                <Check className="size-2.5" />
+                              </span>
+                            )}
+                          </div>
+                          <div className="truncate text-[11px] text-muted-foreground">{c.role}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
               <div className="mt-auto pt-9">
                 <div className="flex flex-wrap gap-2" role="group" aria-label="Move classifications">

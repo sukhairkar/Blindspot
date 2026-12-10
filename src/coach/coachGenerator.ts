@@ -5,6 +5,11 @@ import type {
   PlayerSummary,
   TacticalMotif,
 } from "../types/backend";
+import type { CoachId } from "./coaches";
+import {
+  formatPersonaGameSummary,
+  formatPersonaMoveComment,
+} from "./personas";
 import { detectTacticalMotifs } from "./tacticsDetector";
 
 const PIECE_LABELS: Record<string, string> = {
@@ -313,4 +318,37 @@ export function generateGameCoachSummary(params: {
 
   // Default decisive result
   return `${winner} converted the advantage${openingClause} after ${loser}'s critical slips, wrapping up the win in ${totalMoves} moves.`;
+}
+
+/**
+ * Generates move commentary for both Klara and Rei using detected tactical motifs.
+ */
+export function generateCoachMoveComments(
+  input: CoachExplanationInput
+): Record<CoachId, string> {
+  const isError =
+    input.classification === "inaccuracy" ||
+    input.classification === "mistake" ||
+    input.classification === "miss" ||
+    input.classification === "blunder";
+  const motifs = isError ? detectTacticalMotifs(input) : [];
+  return {
+    klara: formatPersonaMoveComment(input, motifs, "klara"),
+    rei: formatPersonaMoveComment(input, motifs, "rei"),
+  };
+}
+
+/**
+ * Generates Summary-screen coach bubble lines for both Klara and Rei.
+ */
+export function generateCoachGameSummaries(params: {
+  white: PlayerSummary;
+  black: PlayerSummary;
+  result: string;
+  moves: AnalyzedMove[];
+}): Record<CoachId, string> {
+  return {
+    klara: formatPersonaGameSummary(params, "klara"),
+    rei: formatPersonaGameSummary(params, "rei"),
+  };
 }

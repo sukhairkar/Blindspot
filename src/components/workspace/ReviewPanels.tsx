@@ -6,6 +6,7 @@ import { ClassificationBadge } from "@/components/ClassificationBadge";
 import { CoachBubble } from "@/components/workspace/SummaryPanel";
 import { CLASSIFICATION_META, formatEval } from "@/lib/classification";
 import { cn } from "@/lib/utils";
+import { useApp } from "@/store/app";
 
 export const RANK_COLORS = ["#81B64C", "#D49A45", "#4CC3E6", "#9aa3b5", "#9aa3b5"];
 
@@ -234,6 +235,9 @@ export function CoachPanel({
     );
   }
 
+  const coachId = useApp((s) => s.coachId);
+  const coachComment = move.coachComments?.[coachId] ?? move.coachText;
+
   return (
     <div className="space-y-3">
       {move.openingName && (
@@ -262,7 +266,7 @@ export function CoachPanel({
         </h3>
         <span className="rounded-md bg-background px-2 py-1 font-mono text-xs font-bold">{formatEval(move.evalAfter)}</span>
       </motion.div>
-      {showCoach && move.coachText && <CoachBubble text={move.coachText} tone={meta.color} />}
+      {showCoach && coachComment && <CoachBubble text={coachComment} tone={meta.color} />}
       <div className="flex flex-wrap items-center gap-2">
         {notBest ? (
           <>

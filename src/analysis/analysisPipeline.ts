@@ -14,6 +14,8 @@ import { computePlayerAccuracy } from "./accuracy";
 import { estimateGameRating } from "./ratingEstimator";
 import { classifyMove, createEmptyCounts } from "../classification/classifyMove";
 import {
+  generateCoachGameSummaries,
+  generateCoachMoveComments,
   generateGameCoachSummary,
   generateMoveCoachText,
 } from "../coach/coachGenerator";
@@ -446,41 +448,42 @@ export async function analyzeGame(
 
     const lines = toPublicEngineLines(move.fenBefore, posBefore, multiPv);
 
-    let coachText: string | undefined;
-    if (COACH_TEXT_CLASSES.has(clsOutput.classification)) {
-      const refLine = posAfter?.lines[0];
-      const refutationLineUci = refLine?.uciMoves ?? [];
-      const refutationLineSan = refLine
-        ? refLine.sanMoves.length > 0
-          ? refLine.sanMoves
-          : uciPvToSan(move.fenAfter, refutationLineUci)
-        : [];
-      const bestLineSan =
-        lines[0]?.san && lines[0].san.length > 0
-          ? lines[0].san
-          : bestMoveSan
-            ? [bestMoveSan]
-            : [];
+    const refLine = posAfter?.lines[0];
+    const refutationLineUci = refLine?.uciMoves ?? [];
+    const refutationLineSan = refLine
+      ? refLine.sanMoves.length > 0
+        ? refLine.sanMoves
+        : uciPvToSan(move.fenAfter, refutationLineUci)
+      : [];
+    const bestLineSan =
+      lines[0]?.san && lines[0].san.length > 0
+        ? lines[0].san
+        : bestMoveSan
+          ? [bestMoveSan]
+          : [];
 
-      const coachResult = generateMoveCoachText({
-        ply: move.ply,
-        san: move.san,
-        uci: move.uci,
-        color: move.color,
-        fenBefore: move.fenBefore,
-        fenAfter: move.fenAfter,
-        classification: clsOutput.classification,
-        bestMoveSan,
-        bestMoveUci,
-        bestLineSan,
-        refutationLineSan,
-        refutationLineUci,
-        evalBefore: evalBeforeBest,
-        evalAfter: evalAfterPlayed,
-        winPercentDrop: clsOutput.winPercentDrop,
-      });
-      coachText = coachResult.text;
-    }
+    const coachInput = {
+      ply: move.ply,
+      san: move.san,
+      uci: move.uci,
+      color: move.color,
+      fenBefore: move.fenBefore,
+      fenAfter: move.fenAfter,
+      classification: clsOutput.classification,
+      bestMoveSan,
+      bestMoveUci,
+      bestLineSan,
+      refutationLineSan,
+      refutationLineUci,
+      evalBefore: evalBeforeBest,
+      evalAfter: evalAfterPlayed,
+      winPercentDrop: clsOutput.winPercentDrop,
+    };
+
+    const coachComments = generateCoachMoveComments(coachInput);
+    const coachText = COACH_TEXT_CLASSES.has(clsOutput.classification)
+      ? generateMoveCoachText(coachInput).text
+      : undefined;
 
     const analyzedMove: AnalyzedMove = {
       ply: move.ply,
@@ -497,6 +500,7 @@ export async function analyzeGame(
       bestMoveSan,
       bestMoveUci,
       lines,
+      coachComments,
       ...(coachText !== undefined ? { coachText } : {}),
       ...(openingName !== undefined ? { openingName } : {}),
       isKeyMoment: clsOutput.isKeyMoment,
@@ -556,6 +560,12 @@ export async function analyzeGame(
     result: parsed.headers.result,
     moves: analyzedMoves,
   });
+  const coachSummaries = generateCoachGameSummaries({
+    white,
+    black,
+    result: parsed.headers.result,
+    moves: analyzedMoves,
+  });
 
   onProgress?.({
     phase: "done",
@@ -573,6 +583,7 @@ export async function analyzeGame(
     black,
     result: parsed.headers.result,
     coachSummary,
+    coachSummaries,
     moves: analyzedMoves,
     pgnHash: parsed.pgnHash,
     ...(openingEco !== undefined ? { openingEco } : {}),

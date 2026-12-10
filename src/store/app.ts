@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { CoachId } from "@/coach/coaches";
 
 export type BoardThemeId = "emerald" | "walnut" | "glacier" | "slate";
 export type PieceStyleId = "classic" | "brass" | "neon";
@@ -22,6 +23,7 @@ export type Settings = {
   lines: number;
   arrows: boolean;
   coach: boolean;
+  coachInBot: boolean;
   sound: boolean;
   boardTheme: BoardThemeId;
   pieceStyle: PieceStyleId;
@@ -31,6 +33,7 @@ export type SavedUsernames = Record<RemoteSite, string[]>;
 
 const SETTINGS_STORAGE_KEY = "blindspot:settings";
 const USERNAMES_STORAGE_KEY = "blindspot:recent-users";
+const COACH_STORAGE_KEY = "blindspot:coach";
 const MAX_SAVED_USERNAMES = 5;
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -38,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   lines: 3,
   arrows: true,
   coach: true,
+  coachInBot: true,
   sound: true,
   boardTheme: "emerald",
   pieceStyle: "classic",
@@ -90,10 +94,16 @@ function loadSettings(): Settings {
     lines,
     arrows: typeof saved.arrows === "boolean" ? saved.arrows : DEFAULT_SETTINGS.arrows,
     coach: typeof saved.coach === "boolean" ? saved.coach : DEFAULT_SETTINGS.coach,
+    coachInBot: typeof saved.coachInBot === "boolean" ? saved.coachInBot : DEFAULT_SETTINGS.coachInBot,
     sound: typeof saved.sound === "boolean" ? saved.sound : DEFAULT_SETTINGS.sound,
     boardTheme,
     pieceStyle,
   };
+}
+
+function loadCoachId(): CoachId {
+  const saved = readStorage<string>(COACH_STORAGE_KEY);
+  return saved === "rei" ? "rei" : "klara";
 }
 
 function sanitizeUserList(list: unknown): string[] {
@@ -125,6 +135,10 @@ function loadSavedUsernames(): SavedUsernames {
 type AppState = {
   settings: Settings;
   setSettings: (patch: Partial<Settings>) => void;
+  coachId: CoachId;
+  setCoachId: (id: CoachId) => void;
+  coachPickerOpen: boolean;
+  setCoachPickerOpen: (v: boolean) => void;
   savedUsernames: SavedUsernames;
   rememberUsername: (site: RemoteSite, username: string) => void;
   removeSavedUsername: (site: RemoteSite, username: string) => void;
@@ -148,6 +162,13 @@ export const useApp = create<AppState>((set) => ({
       writeStorage(SETTINGS_STORAGE_KEY, next);
       return { settings: next };
     }),
+  coachId: loadCoachId(),
+  setCoachId: (id) => {
+    writeStorage(COACH_STORAGE_KEY, id);
+    set({ coachId: id });
+  },
+  coachPickerOpen: false,
+  setCoachPickerOpen: (v) => set({ coachPickerOpen: v }),
   savedUsernames: loadSavedUsernames(),
   rememberUsername: (site, username) =>
     set((s) => {
