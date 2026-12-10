@@ -42,7 +42,7 @@ export function CoachBubble({ text, tone }: { text: string; tone?: string }) {
   const borderTone = tone ?? coach.accent;
 
   return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
       <motion.div
         animate={coach.id === "klara" ? { y: [0, -3, 0] } : undefined}
         transition={{ duration: 3, repeat: Infinity }}
