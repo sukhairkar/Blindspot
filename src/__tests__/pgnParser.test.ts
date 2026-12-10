@@ -177,7 +177,8 @@ describe("analysisCache (IndexedDB)", () => {
 
     await saveCachedAnalysis(entry);
     const loaded = await getCachedAnalysis(cacheKey);
-    expect(loaded).toEqual(entry);
+    expect(loaded).toMatchObject(entry);
+    expect(typeof loaded?.lastAccessedAt).toBe("number");
 
     await deleteCachedAnalysis(cacheKey);
     expect(await getCachedAnalysis(cacheKey)).toBeNull();

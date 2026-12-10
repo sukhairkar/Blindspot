@@ -143,8 +143,10 @@ export const ANALYSIS_CONFIG = {
 
   cache: {
     dbName: "blindspot-analysis-db",
-    dbVersion: 4,
+    dbVersion: 5,
     storeName: "game-analyses",
+    /** Max cached game analyses kept in IndexedDB (LRU eviction beyond cap). */
+    maxEntries: 200,
   },
 } as const;
 

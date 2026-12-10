@@ -5,7 +5,14 @@ import type {
   MultiPvCount,
 } from "../types/backend";
 
-const { dbName, dbVersion, storeName } = ANALYSIS_CONFIG.cache;
+const { dbName, dbVersion, storeName, maxEntries: DEFAULT_MAX_ENTRIES } =
+  ANALYSIS_CONFIG.cache;
+const LAST_ACCESSED_INDEX = "byLastAccessed";
+
+export interface AnalysisCacheStats {
+  count: number;
+  maxEntries: number;
+}
 
 /**
  * Builds a deterministic cache key from the game hash and engine settings.
@@ -40,52 +47,46 @@ function openAnalysisDb(): Promise<IDBDatabase | null> {
       request.onupgradeneeded = () => {
         const db = request.result;
         if (!db.objectStoreNames.contains(storeName)) {
-          db.createObjectStore(storeName, { keyPath: "cacheKey" });
+          const store = db.createObjectStore(storeName, { keyPath: "cacheKey" });
+          store.createIndex(LAST_ACCESSED_INDEX, "lastAccessedAt", {
+            unique: false,
+          });
         } else if (request.transaction) {
-          request.transaction.objectStore(storeName).clear();
+          const store = request.transaction.objectStore(storeName);
+          store.clear();
+          if (!store.indexNames.contains(LAST_ACCESSED_INDEX)) {
+            store.createIndex(LAST_ACCESSED_INDEX, "lastAccessedAt", {
+              unique: false,
+            });
+          }
         }
       };
 
-      request.onsuccess = () => {
-        resolve(request.result);
-      };
-
-      request.onerror = () => {
-        resolve(null);
-      };
-
-      request.onblocked = () => {
-        resolve(null);
-      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(null);
+      request.onblocked = () => resolve(null);
     } catch {
       resolve(null);
     }
   });
 }
 
-/**
- * Retrieves cached engine position analyses for a game + depth + MultiPV key.
- * Returns `null` when missing or when IndexedDB is unavailable.
- */
-export async function getCachedAnalysis(
-  cacheKey: string
-): Promise<CachedGameAnalysis | null> {
+async function runTx<T>(
+  mode: IDBTransactionMode,
+  fallback: T,
+  work: (store: IDBObjectStore, setResult: (value: T) => void) => void
+): Promise<T> {
   const db = await openAnalysisDb();
-  if (!db) return null;
+  if (!db) return fallback;
 
   return new Promise((resolve) => {
+    let result = fallback;
     try {
-      const tx = db.transaction(storeName, "readonly");
+      const tx = db.transaction(storeName, mode);
       const store = tx.objectStore(storeName);
-      const req = store.get(cacheKey);
-      let result: CachedGameAnalysis | null = null;
-
-      req.onsuccess = () => {
-        result = (req.result as CachedGameAnalysis | undefined) ?? null;
-      };
-      req.onerror = () => {
-        result = null;
-      };
+      work(store, (value) => {
+        result = value;
+      });
 
       tx.oncomplete = () => {
         db.close();
@@ -93,52 +94,106 @@ export async function getCachedAnalysis(
       };
       tx.onerror = () => {
         db.close();
-        resolve(null);
+        resolve(fallback);
       };
       tx.onabort = () => {
         db.close();
-        resolve(null);
+        resolve(fallback);
       };
     } catch {
       db.close();
-      resolve(null);
+      resolve(fallback);
     }
   });
 }
 
+function evictOverflowEntries(store: IDBObjectStore, maxEntries: number): void {
+  const cap = Math.max(0, Math.floor(maxEntries));
+  if (cap === 0) {
+    store.clear();
+    return;
+  }
+
+  const countReq = store.count();
+  countReq.onsuccess = () => {
+    let toDelete = countReq.result - cap;
+    if (toDelete <= 0) return;
+
+    const cursorSource = store.indexNames.contains(LAST_ACCESSED_INDEX)
+      ? store.index(LAST_ACCESSED_INDEX).openKeyCursor(null, "next")
+      : store.openKeyCursor(null, "next");
+
+    cursorSource.onsuccess = () => {
+      const cursor = cursorSource.result;
+      if (!cursor || toDelete <= 0) return;
+      store.delete(cursor.primaryKey);
+      toDelete--;
+      if (toDelete > 0) {
+        cursor.continue();
+      }
+    };
+  };
+}
+
 /**
- * Persists a `CachedGameAnalysis` record into IndexedDB.
- * No-ops gracefully when IndexedDB is unavailable.
+ * Retrieves cached engine position analyses for a game + depth + MultiPV key
+ * and refreshes `lastAccessedAt` for LRU ordering. Returns `null` when missing
+ * or when IndexedDB is unavailable.
+ */
+export async function getCachedAnalysis(
+  cacheKey: string
+): Promise<CachedGameAnalysis | null> {
+  return runTx<CachedGameAnalysis | null>("readwrite", null, (store, setResult) => {
+    const req = store.get(cacheKey);
+    req.onsuccess = () => {
+      const entry = (req.result as CachedGameAnalysis | undefined) ?? null;
+      if (!entry) {
+        setResult(null);
+        return;
+      }
+      const updated: CachedGameAnalysis = {
+        ...entry,
+        lastAccessedAt: Date.now(),
+      };
+      store.put(updated);
+      setResult(updated);
+    };
+    req.onerror = () => setResult(null);
+  });
+}
+
+/**
+ * Persists a `CachedGameAnalysis` record into IndexedDB and evicts the least
+ * recently accessed entries whenever the store exceeds `maxEntries`.
  */
 export async function saveCachedAnalysis(
-  entry: CachedGameAnalysis
+  entry: CachedGameAnalysis,
+  maxEntries: number = DEFAULT_MAX_ENTRIES
 ): Promise<void> {
-  const db = await openAnalysisDb();
-  if (!db) return;
+  const now = Date.now();
+  const record: CachedGameAnalysis = {
+    ...entry,
+    lastAccessedAt: entry.lastAccessedAt ?? entry.createdAt ?? now,
+  };
 
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(storeName, "readwrite");
-      const store = tx.objectStore(storeName);
-      store.put(entry);
-
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        db.close();
-        resolve();
-      };
-      tx.onabort = () => {
-        db.close();
-        resolve();
-      };
-    } catch {
-      db.close();
-      resolve();
-    }
+  await runTx<void>("readwrite", undefined, (store) => {
+    const putReq = store.put(record);
+    putReq.onsuccess = () => {
+      evictOverflowEntries(store, maxEntries);
+    };
   });
+}
+
+/**
+ * Returns the number of cached games currently stored in IndexedDB and the cap.
+ */
+export async function getAnalysisCacheStats(): Promise<AnalysisCacheStats> {
+  const count = await runTx<number>("readonly", 0, (store, setResult) => {
+    const req = store.count();
+    req.onsuccess = () => setResult(req.result);
+    req.onerror = () => setResult(0);
+  });
+  return { count, maxEntries: DEFAULT_MAX_ENTRIES };
 }
 
 /**
@@ -146,31 +201,8 @@ export async function saveCachedAnalysis(
  * No-ops gracefully when IndexedDB is unavailable.
  */
 export async function deleteCachedAnalysis(cacheKey: string): Promise<void> {
-  const db = await openAnalysisDb();
-  if (!db) return;
-
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(storeName, "readwrite");
-      const store = tx.objectStore(storeName);
-      store.delete(cacheKey);
-
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        db.close();
-        resolve();
-      };
-      tx.onabort = () => {
-        db.close();
-        resolve();
-      };
-    } catch {
-      db.close();
-      resolve();
-    }
+  await runTx<void>("readwrite", undefined, (store) => {
+    store.delete(cacheKey);
   });
 }
 
@@ -179,30 +211,7 @@ export async function deleteCachedAnalysis(cacheKey: string): Promise<void> {
  * No-ops gracefully when IndexedDB is unavailable.
  */
 export async function clearAnalysisCache(): Promise<void> {
-  const db = await openAnalysisDb();
-  if (!db) return;
-
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(storeName, "readwrite");
-      const store = tx.objectStore(storeName);
-      store.clear();
-
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => {
-        db.close();
-        resolve();
-      };
-      tx.onabort = () => {
-        db.close();
-        resolve();
-      };
-    } catch {
-      db.close();
-      resolve();
-    }
+  await runTx<void>("readwrite", undefined, (store) => {
+    store.clear();
   });
 }

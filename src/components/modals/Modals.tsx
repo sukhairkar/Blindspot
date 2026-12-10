@@ -1,7 +1,14 @@
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Pills } from "@/components/fx";
 import { cn } from "@/lib/utils";
+import {
+  clearAnalysisCache,
+  getAnalysisCacheStats,
+  type AnalysisCacheStats,
+} from "@/storage/analysisCache";
 import {
   BOARD_THEMES,
   PIECE_STYLES,
@@ -28,6 +35,31 @@ export function SettingsModal() {
   const setOpen = useApp((s) => s.setSettingsOpen);
   const settings = useApp((s) => s.settings);
   const set = useApp((s) => s.setSettings);
+  const [cacheStats, setCacheStats] = useState<AnalysisCacheStats | null>(null);
+  const [clearingCache, setClearingCache] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void getAnalysisCacheStats().then((stats) => {
+      if (active) setCacheStats(stats);
+    });
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  async function handleClearCache() {
+    setClearingCache(true);
+    try {
+      await clearAnalysisCache();
+      const stats = await getAnalysisCacheStats();
+      setCacheStats(stats);
+      toast.success("Cached game analyses cleared");
+    } finally {
+      setClearingCache(false);
+    }
+  }
   const toggles: { key: "arrows" | "coach" | "sound"; label: string; hint: string }[] = [
     { key: "arrows", label: "Best move arrows", hint: "Draw the engine's suggestion on the board" },
     { key: "coach", label: "Coach commentary", hint: "Show the coach's note for each move" },
@@ -107,6 +139,23 @@ export function SettingsModal() {
                 label: PIECE_STYLES[id].name,
               }))}
             />
+          </Row>
+          <Row
+            label="Local analysis cache"
+            hint={
+              cacheStats === null
+                ? "Checking cached games…"
+                : `${cacheStats.count} / ${cacheStats.maxEntries} games saved in browser`
+            }
+          >
+            <button
+              type="button"
+              disabled={clearingCache || !cacheStats || cacheStats.count === 0}
+              onClick={() => void handleClearCache()}
+              className="rounded-xl border border-border bg-foreground/5 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {clearingCache ? "Clearing…" : "Clear cache"}
+            </button>
           </Row>
         </div>
       </DialogContent>

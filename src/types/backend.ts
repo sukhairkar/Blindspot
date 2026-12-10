@@ -239,6 +239,7 @@ export interface CachedGameAnalysis {
   depth: AnalysisDepth;
   multiPv: MultiPvCount;
   createdAt: number;
+  lastAccessedAt?: number;
   positions: Record<string, PositionAnalysis>;
 }
 

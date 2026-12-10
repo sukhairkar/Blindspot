@@ -167,5 +167,6 @@ Every threshold and constant used by the engine client, win-probability curve, a
 | Key | Value | Description |
 | --- | --- | --- |
 | `dbName` | `"blindspot-analysis-db"` | IndexedDB database name |
-| `dbVersion` | `4` | IndexedDB schema version |
+| `dbVersion` | `5` | IndexedDB schema version |
 | `storeName` | `"game-analyses"` | IndexedDB object store name (`keyPath: "cacheKey"`) |
+| `maxEntries` | `200` | Max cached game analyses retained (LRU eviction beyond cap) |
