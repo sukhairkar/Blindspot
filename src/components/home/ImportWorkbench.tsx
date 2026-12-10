@@ -1,10 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, ClipboardPaste, FileUp, Search, Sparkles, Trash2, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { AlertTriangle, ClipboardPaste, FileUp, History, Search, Sparkles, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { cta, Pills, SpotlightCard } from "@/components/fx";
 import { useReview } from "@/data/useReview";
 import { importChessComGames, importLichessGames } from "@/state/reviewService";
+import { useApp } from "@/store/app";
 import type { RemoteGameSummary } from "@/types/backend";
 import { SAMPLE_PGN } from "@/mock/samplePgn";
 import { cn } from "@/lib/utils";
@@ -30,29 +31,51 @@ function ErrorBanner({ message, onClose }: { message: string; onClose: () => voi
 }
 
 function GamePicker({ site, onAnalyze }: { site: "chesscom" | "lichess"; onAnalyze: (pgn: string) => void }) {
-  const [user, setUser] = useState("");
+  const savedUsers = useApp((s) => s.savedUsernames[site]);
+  const rememberUsername = useApp((s) => s.rememberUsername);
+  const removeSavedUsername = useApp((s) => s.removeSavedUsername);
+
+  const [user, setUser] = useState(() => savedUsers[0] ?? "");
   const [state, setState] = useState<
     { kind: "idle" } | { kind: "loading" } | { kind: "error"; message: string } | { kind: "done"; games: RemoteGameSummary[] }
   >({ kind: "idle" });
+  const requestIdRef = useRef(0);
+  const initialAutoLoadedRef = useRef(false);
   const name = site === "chesscom" ? "Chess.com" : "Lichess";
 
-  async function search() {
-    if (!user.trim()) return;
-    setState({ kind: "loading" });
-    try {
-      const games =
-        site === "chesscom"
-          ? await importChessComGames(user, 20)
-          : await importLichessGames(user, 20);
-      if (games.length === 0) {
-        setState({ kind: "error", message: `No recent standard games found for "${user.trim()}".` });
-        return;
+  const search = useCallback(
+    async (usernameOverride?: string) => {
+      const target = (usernameOverride ?? user).trim();
+      if (!target) return;
+      const reqId = ++requestIdRef.current;
+      setState({ kind: "loading" });
+      try {
+        const games =
+          site === "chesscom"
+            ? await importChessComGames(target, 20)
+            : await importLichessGames(target, 20);
+        if (requestIdRef.current !== reqId) return;
+        if (games.length === 0) {
+          setState({ kind: "error", message: `No recent standard games found for "${target}".` });
+          return;
+        }
+        rememberUsername(site, target);
+        setState({ kind: "done", games });
+      } catch (e) {
+        if (requestIdRef.current !== reqId) return;
+        setState({ kind: "error", message: e instanceof Error ? e.message : "Couldn't load games." });
       }
-      setState({ kind: "done", games });
-    } catch (e) {
-      setState({ kind: "error", message: e instanceof Error ? e.message : "Couldn't load games." });
-    }
-  }
+    },
+    [rememberUsername, site, user],
+  );
+
+  useEffect(() => {
+    if (initialAutoLoadedRef.current) return;
+    const initialUser = savedUsers[0]?.trim();
+    if (!initialUser) return;
+    initialAutoLoadedRef.current = true;
+    void search(initialUser);
+  }, [savedUsers, search]);
 
   return (
     <div>
@@ -70,7 +93,7 @@ function GamePicker({ site, onAnalyze }: { site: "chesscom" | "lichess"; onAnaly
             value={user}
             onChange={(e) => setUser(e.target.value)}
             placeholder={`${name} username`}
-            autoComplete="off"
+            autoComplete="username"
             className="h-11 w-full rounded-full border border-input bg-background/60 pr-4 pl-10 text-sm outline-hidden transition-shadow placeholder:text-muted-foreground focus:border-emerald focus:shadow-[var(--glow-emerald)]"
           />
         </label>
@@ -79,7 +102,53 @@ function GamePicker({ site, onAnalyze }: { site: "chesscom" | "lichess"; onAnaly
         </button>
       </form>
 
-      <div className="mt-3 h-[17.5rem] overflow-y-auto pr-1 lg:h-[22.5rem]">
+      {savedUsers.length > 0 && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5" aria-label={`Recent ${name} usernames`}>
+          <span className="inline-flex items-center gap-1 pr-1 text-[11px] text-muted-foreground">
+            <History className="size-3" /> Recent:
+          </span>
+          {savedUsers.map((savedName) => {
+            const active = savedName.toLowerCase() === user.trim().toLowerCase();
+            return (
+              <span
+                key={savedName}
+                className={cn(
+                  "inline-flex items-center rounded-full border text-xs transition-colors",
+                  active
+                    ? "border-emerald/50 bg-emerald/15 text-emerald"
+                    : "border-border bg-foreground/5 text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUser(savedName);
+                    void search(savedName);
+                  }}
+                  className="py-1 pr-1.5 pl-2.5 font-medium"
+                >
+                  {savedName}
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remove ${savedName} from recent ${name} usernames`}
+                  onClick={() => removeSavedUsername(site, savedName)}
+                  className="rounded-r-full py-1 pr-2 pl-0.5 opacity-60 transition-opacity hover:opacity-100"
+                >
+                  <X className="size-3" />
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      )}
+
+      <div
+        className={cn(
+          "mt-3 overflow-y-auto pr-1",
+          savedUsers.length > 0 ? "h-[15.5rem] lg:h-[20.5rem]" : "h-[17.5rem] lg:h-[22.5rem]",
+        )}
+      >
         <AnimatePresence>
           {state.kind === "error" && (
             <ErrorBanner message={state.message} onClose={() => setState({ kind: "idle" })} />

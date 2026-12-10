@@ -127,5 +127,30 @@ describe("App store & TanStack routes", () => {
     s.setSettings({ depth: 20, lines: 5 });
     expect(useApp.getState().settings.depth).toBe(20);
     expect(useApp.getState().settings.lines).toBe(5);
+    expect(useApp.getState().settings.sound).toBe(true);
+    expect(JSON.parse(window.localStorage.getItem("blindspot:settings") ?? "{}").depth).toBe(20);
+  });
+
+  it("remembers up to 5 deduplicated usernames per site and removes them cleanly", () => {
+    window.localStorage.removeItem("blindspot:recent-users");
+    const s = useApp.getState();
+
+    for (const name of ["alice", "bob", "carol", "dave", "eve", "frank"]) {
+      s.rememberUsername("chesscom", name);
+    }
+    s.rememberUsername("chesscom", "BOB");
+
+    const chesscomUsers = useApp.getState().savedUsernames.chesscom;
+    expect(chesscomUsers).toEqual(["BOB", "frank", "eve", "dave", "carol"]);
+    expect(chesscomUsers).toHaveLength(5);
+
+    s.removeSavedUsername("chesscom", "bob");
+    expect(useApp.getState().savedUsernames.chesscom).toEqual(["frank", "eve", "dave", "carol"]);
+    expect(JSON.parse(window.localStorage.getItem("blindspot:recent-users") ?? "{}").chesscom).toEqual([
+      "frank",
+      "eve",
+      "dave",
+      "carol",
+    ]);
   });
 });
