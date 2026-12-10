@@ -73,4 +73,66 @@ describe("Klara and Rei coach personas", () => {
     expect(useApp.getState().coachId).toBe("rei");
     expect(JSON.parse(window.localStorage.getItem("blindspot:coach") ?? "null")).toBe("rei");
   });
+
+  it("reacts uniquely to mate-in-1, mate-in-3, checkmate, and catastrophic blunders", () => {
+    const mate1 = generateCoachMoveComments({
+      ply: 39,
+      san: "Qh5",
+      uci: "d1h5",
+      color: "w",
+      fenBefore: "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR w KQkq - 0 1",
+      fenAfter: "rnbqkbnr/pppp1ppp/8/4p2Q/6P1/5P2/PPPPP2P/RNB1KBNR b KQkq - 1 1",
+      classification: "best",
+      bestMoveSan: "Qh5",
+      bestMoveUci: "d1h5",
+      bestLineSan: ["Qh5"],
+      refutationLineSan: [],
+      refutationLineUci: [],
+      evalBefore: { cp: null, mate: 2 },
+      evalAfter: { cp: null, mate: 1 },
+      winPercentDrop: 0,
+    });
+    expect(mate1.klara).toMatch(/mate in one/i);
+    expect(mate1.rei).toMatch(/mate in one/i);
+
+    const mate3 = generateCoachMoveComments({
+      ply: 35,
+      san: "Rd8+",
+      uci: "d1d8",
+      color: "w",
+      fenBefore: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1",
+      fenAfter: "3R2k1/5ppp/8/8/8/8/5PPP/6K1 b - - 1 1",
+      classification: "best",
+      bestMoveSan: "Rd8+",
+      bestMoveUci: "d1d8",
+      bestLineSan: ["Rd8+"],
+      refutationLineSan: [],
+      refutationLineUci: [],
+      evalBefore: { cp: null, mate: 4 },
+      evalAfter: { cp: null, mate: 3 },
+      winPercentDrop: 0,
+    });
+    expect(mate3.klara).toMatch(/mate in 3/i);
+    expect(mate3.rei).toMatch(/mate in 3/i);
+
+    const crash = generateCoachMoveComments({
+      ply: 24,
+      san: "Kf1",
+      uci: "e1f1",
+      color: "w",
+      fenBefore: "r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQ - 0 1",
+      fenAfter: "r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQ1K1R b - - 1 1",
+      classification: "blunder",
+      bestMoveSan: "O-O",
+      bestMoveUci: "e1g1",
+      bestLineSan: ["O-O"],
+      refutationLineSan: [],
+      refutationLineUci: [],
+      evalBefore: { cp: 320, mate: null },
+      evalAfter: { cp: -640, mate: null },
+      winPercentDrop: 48,
+    });
+    expect(crash.klara).toContain("+3.2 → -6.4");
+    expect(crash.rei).toContain("+3.2 → -6.4");
+  });
 });

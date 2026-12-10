@@ -28,6 +28,32 @@ function moveLabel(input: CoachExplanationInput): string {
   return input.color === "w" ? `${num}. ${input.san}` : `${num}... ${input.san}`;
 }
 
+function formatEvalShort(ev: { cp: number | null; mate: number | null }): string {
+  if (ev.mate !== null) {
+    return ev.mate > 0 ? `+M${ev.mate}` : `-M${Math.abs(ev.mate)}`;
+  }
+  const cp = ev.cp ?? 0;
+  const pawns = (cp / 100).toFixed(1);
+  return cp >= 0 ? `+${pawns}` : pawns;
+}
+
+function moverMateIn(input: CoachExplanationInput): number | null {
+  if (input.evalAfter.mate === null) return null;
+  const forMover =
+    (input.color === "w" && input.evalAfter.mate > 0) ||
+    (input.color === "b" && input.evalAfter.mate < 0);
+  return forMover ? Math.abs(input.evalAfter.mate) : null;
+}
+
+function isCatastrophicBlunder(input: CoachExplanationInput): boolean {
+  if (input.classification !== "blunder") return false;
+  if (input.winPercentDrop >= 35) return true;
+  const afterCp = input.evalAfter.cp;
+  if (afterCp === null) return false;
+  const moverAfterCp = input.color === "w" ? afterCp : -afterCp;
+  return moverAfterCp <= -500;
+}
+
 function formatKlaraError(
   input: CoachExplanationInput,
   motifs: TacticalMotif[]
@@ -37,6 +63,11 @@ function formatKlaraError(
   const hasBest = best && best !== played;
   const refStr = input.refutationLineSan.slice(0, 3).join(" ").trim();
   const top = motifs[0];
+
+  if (isCatastrophicBlunder(input)) {
+    const swing = `${formatEvalShort(input.evalBefore)} → ${formatEvalShort(input.evalAfter)}`;
+    return `NOOO!! ${played} just threw the whole game away (${swing})!!${hasBest ? ` ${best} kept us alive!` : ""}`;
+  }
 
   if (top) {
     switch (top.type) {
@@ -93,6 +124,10 @@ function formatKlaraError(
       : `${played} missed a big tactical swing here.`;
   }
   if (input.classification === "blunder") {
+    if (isCatastrophicBlunder(input)) {
+      const swing = `${formatEvalShort(input.evalBefore)} → ${formatEvalShort(input.evalAfter)}`;
+      return `NOOO!! ${played} just threw the whole game away (${swing})!!${hasBest ? ` ${best} kept us alive!` : ""}`;
+    }
     return `NOOO, ${played}?! That's a major blunder${refStr ? ` allowing ${refStr}` : ""}!${hasBest ? ` ${best} was the move!` : ""}`;
   }
   if (input.classification === "mistake") {
@@ -110,6 +145,11 @@ function formatReiError(
   const hasBest = best && best !== input.san.trim();
   const refStr = input.refutationLineSan.slice(0, 3).join(" ").trim();
   const top = motifs[0];
+
+  if (isCatastrophicBlunder(input)) {
+    const swing = `${formatEvalShort(input.evalBefore)} → ${formatEvalShort(input.evalAfter)}`;
+    return `Oh dear. ${label} has rather catastrophically set the board on fire (${swing}).${hasBest ? ` ${best} was the sensible choice.` : ""}`;
+  }
 
   if (top) {
     switch (top.type) {
@@ -166,6 +206,10 @@ function formatReiError(
       : `A rather large opportunity just slipped past on ${label}.`;
   }
   if (input.classification === "blunder") {
+    if (isCatastrophicBlunder(input)) {
+      const swing = `${formatEvalShort(input.evalBefore)} → ${formatEvalShort(input.evalAfter)}`;
+      return `Oh dear. ${label} has rather catastrophically set the board on fire (${swing}).${hasBest ? ` ${best} was the sensible choice.` : ""}`;
+    }
     return `Oh dear. ${label} is a bit of a disaster${refStr ? ` once ${refStr} lands` : ""}.${hasBest ? ` ${best} was what you wanted.` : ""}`;
   }
   if (input.classification === "mistake") {
@@ -181,6 +225,32 @@ export function formatPersonaMoveComment(
 ): string {
   const played = input.san.trim();
   const label = moveLabel(input);
+  const mateIn = moverMateIn(input);
+  const isCheckmate = played.includes("#");
+
+  if (isCheckmate) {
+    return coachId === "klara"
+      ? `CHECKMATE!! ${played}!! Lights out, king's completely boxed in—game over!!`
+      : `Checkmate with ${label}. Well, that's curtains, then.`;
+  }
+
+  if (
+    mateIn !== null &&
+    input.classification !== "blunder" &&
+    input.classification !== "mistake" &&
+    input.classification !== "miss"
+  ) {
+    if (mateIn === 1) {
+      return coachId === "klara"
+        ? `MATE IN ONE!! ${played} locks the cage—one move left and it's all over!!`
+        : `Right. ${label} sets up mate in one. Not much left to discuss.`;
+    }
+    if (mateIn <= 5 && input.classification !== "brilliant") {
+      return coachId === "klara"
+        ? `FORCED MATE IN ${mateIn}!! ${played} hunts the king straight down—no escape!!`
+        : `Mm. ${label} forces mate in ${mateIn}. Rather clinical, actually.`;
+    }
+  }
 
   if (coachId === "klara") {
     switch (input.classification) {
