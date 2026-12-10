@@ -316,9 +316,9 @@ export function PlayArena() {
   for (let i = 0; i < history.length; i += 2) pairs.push([history[i], history[i + 1]]);
 
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_27rem]">
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_25rem] xl:grid-cols-[minmax(0,1fr)_31rem] 2xl:grid-cols-[minmax(0,1fr)_34rem]">
       <section aria-label="Match board">
-        <div className="mx-auto w-full space-y-2" style={{ maxWidth: "min(100%, calc(100dvh - 12.5rem))" }}>
+        <div className="mx-auto w-full space-y-2 lg:mx-0" style={{ maxWidth: "min(100%, calc(100dvh - 9.5rem))" }}>
           {bar(orientation === "white" ? "b" : "w")}
           <div className="flex items-stretch gap-2">
             {peek && <EvalBar value={peekEval} orientation={orientation} />}

@@ -321,7 +321,7 @@ export function ReviewWorkspace({
   const atEnd = variation ? variation.idx >= variation.sans.length : ply >= N;
 
   return (
-    <div className="grid gap-3 pb-20 lg:grid-cols-[minmax(0,1fr)_23rem] lg:pb-0 xl:grid-cols-[minmax(0,1fr)_27rem]">
+    <div className="grid gap-3 pb-20 lg:grid-cols-[minmax(0,1fr)_25rem] lg:pb-0 xl:grid-cols-[minmax(0,1fr)_31rem] 2xl:grid-cols-[minmax(0,1fr)_34rem]">
       <section
         aria-label="Board"
         className="min-w-0"
@@ -338,7 +338,7 @@ export function ReviewWorkspace({
           if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(t.clientY - s.y) * 1.5) step(dx < 0 ? 1 : -1);
         }}
       >
-        <div className="mx-auto w-full space-y-2" style={{ maxWidth: "min(100%, calc(100dvh - 12.5rem))" }}>
+        <div className="mx-auto w-full space-y-2 lg:mx-0" style={{ maxWidth: "min(100%, calc(100dvh - 9.5rem))" }}>
           {bar(topColor)}
           <div className="flex items-stretch gap-2">
             <EvalBar value={evalNow} orientation={orientation} />

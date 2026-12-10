@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { useApp } from "@/store/app";
 
 /** Active AI coach cutout; clicking opens the coach picker. */
-export function CoachAvatar({ size = 96 }: { size?: number; tone?: string }) {
+export function CoachAvatar({ size = 136 }: { size?: number; tone?: string }) {
   const coachId = useApp((s) => s.coachId);
   const openCoachPicker = useApp((s) => s.setCoachPickerOpen);
   const coach = getCoach(coachId);
