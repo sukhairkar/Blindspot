@@ -11,32 +11,26 @@ import { CLASSIFICATION_META, CLASSIFICATION_ORDER } from "@/lib/classification"
 import { cn } from "@/lib/utils";
 import { useApp } from "@/store/app";
 
-/** Active AI coach portrait with subtle mood framing; clicking opens the coach picker. */
-export function CoachAvatar({ size = 52, tone }: { size?: number; tone?: string }) {
+/** Active AI coach cutout; clicking opens the coach picker. */
+export function CoachAvatar({ size = 96 }: { size?: number; tone?: string }) {
   const coachId = useApp((s) => s.coachId);
   const openCoachPicker = useApp((s) => s.setCoachPickerOpen);
   const coach = getCoach(coachId);
-  const ring = tone ?? coach.accent;
 
   return (
     <button
       type="button"
       onClick={() => openCoachPicker(true)}
       aria-label={`Active coach: ${coach.name}. Click to switch`}
-      className="relative shrink-0 rounded-2xl transition-transform hover:scale-105"
-      style={{
-        width: size,
-        height: size,
-        boxShadow: `0 0 20px -6px ${ring}`,
-      }}
+      className="relative shrink-0 bg-transparent transition-transform hover:scale-105"
+      style={{ width: size, height: size }}
     >
       <img
         src={coach.avatarUrl}
         alt={coach.name}
         width={size}
         height={size}
-        className="size-full rounded-2xl border-2 object-cover"
-        style={{ borderColor: ring }}
+        className="size-full object-contain object-bottom drop-shadow-[0_6px_14px_rgba(0,0,0,0.6)]"
       />
     </button>
   );

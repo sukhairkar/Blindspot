@@ -89,8 +89,7 @@ function Index() {
               <img
                 src={activeCoach.avatarUrl}
                 alt={activeCoach.name}
-                className="size-7 rounded-full border object-cover"
-                style={{ borderColor: activeCoach.accent }}
+                className="size-7 rounded-full object-cover"
               />
               <span className="hidden sm:inline">{activeCoach.name}</span>
             </button>
@@ -194,8 +193,7 @@ function Index() {
                         <img
                           src={c.avatarUrl}
                           alt={c.name}
-                          className="size-12 shrink-0 rounded-xl border object-cover"
-                          style={{ borderColor: `${c.accent}88` }}
+                          className="size-14 shrink-0 object-contain object-bottom drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]"
                         />
                         <div className="min-w-0">
                           <div className="flex items-center justify-between gap-1.5">

@@ -115,51 +115,63 @@ function formatReiError(
     switch (top.type) {
       case "missed_mate": {
         const mateDist = Math.abs(input.evalBefore.mate ?? 1);
-        return `${label}. Forced checkmate in ${mateDist} was available.${hasBest ? ` ${best} concluded the game.` : ""}`;
+        return hasBest
+          ? `Fascinating. You had mate in ${mateDist} with ${best}, and opted for ${label}—the scenic route, I suppose.`
+          : `Well. That was mate in ${mateDist}, right there on the table.`;
       }
       case "mate_threat_allowed": {
         const mateIn = Math.abs(input.evalAfter.mate ?? 1);
-        return `${label}. You have permitted forced mate in ${mateIn}${refStr ? ` via ${refStr}` : ""}.${hasBest ? ` ${best} was required.` : ""}`;
+        return `Oh dear. ${label} walks straight into mate in ${mateIn}${refStr ? ` after ${refStr}` : ""}.${hasBest ? ` ${best} would have been rather more sensible.` : ""}`;
       }
       case "fork": {
         if (top.description.startsWith("Missed")) {
-          return `${label}. Tactical fork missed.${hasBest ? ` ${best}${top.targetSquare ? ` on ${top.targetSquare}` : ""} was winning.` : ""}`;
+          return hasBest
+            ? `Mm. ${best}${top.targetSquare ? ` on ${top.targetSquare}` : ""} forked them cleanly. ${label} lets them off rather politely.`
+            : `You've missed a tidy fork there, I'm afraid.`;
         }
-        return `${label}. Allows a fork${top.targetSquare ? ` on ${top.targetSquare}` : ""}${refStr ? ` (${refStr})` : ""}.${hasBest ? ` ${best} prevented it.` : ""}`;
+        return `Right. ${label} steps straight into a fork${top.targetSquare ? ` on ${top.targetSquare}` : ""}${refStr ? ` (${refStr})` : ""}.${hasBest ? ` ${best} kept things together.` : ""}`;
       }
       case "pin_or_skewer": {
         const kindWord = top.description.includes("skewer") ? "skewer" : "pin";
         if (top.description.startsWith("Missed")) {
-          return `${label}. Decisive ${kindWord} overlooked.${hasBest ? ` ${best} was optimal.` : ""}`;
+          return hasBest
+            ? `Quietly, ${best} won on the spot with a ${kindWord}. ${label} is a bit too relaxed.`
+            : `There was a rather nasty ${kindWord} available there.`;
         }
-        return `${label}. Exposes a ${kindWord}${top.targetSquare ? ` on ${top.targetSquare}` : ""}${refStr ? ` via ${refStr}` : ""}.${hasBest ? ` ${best} held the position.` : ""}`;
+        return `Well then. ${label} invites a ${kindWord}${top.targetSquare ? ` on ${top.targetSquare}` : ""}${refStr ? ` via ${refStr}` : ""}.${hasBest ? ` ${best} avoided the fuss.` : ""}`;
       }
       case "hanging_piece": {
         const sq = top.targetSquare ? ` on ${top.targetSquare}` : "";
-        return `${label}. Your ${pieceName(top.piece)}${sq} is undefended.${refStr ? ` ${refStr} follows.` : ""}${hasBest ? ` ${best} was required.` : ""}`;
+        return `Right. You've left your ${pieceName(top.piece)}${sq} completely out in the rain.${refStr ? ` ${refStr} collects it.` : ""}${hasBest ? ` I'd have played ${best}, myself.` : ""}`;
       }
       case "lost_material": {
-        return `${label}. Material deficit incurred${refStr ? ` after ${refStr}` : ""}.${hasBest ? ` ${best} maintained equality.` : ""}`;
+        return `Rather generous of you—${label} drops material${refStr ? ` after ${refStr}` : ""}.${hasBest ? ` ${best} kept everything level.` : ""}`;
       }
       case "missed_capture": {
-        return `${label}. Unprotected ${pieceName(top.piece)} left on the board.${hasBest ? ` ${best} won material.` : ""}`;
+        return hasBest
+          ? `That ${pieceName(top.piece)} was entirely free with ${best}. ${label} is terribly polite.`
+          : `You've walked past a free ${pieceName(top.piece)} there.`;
       }
       case "missed_check": {
-        return `${label}. Forcing check omitted.${hasBest ? ` ${best} retained the initiative.` : ""}`;
+        return hasBest
+          ? `Mm. ${best} was a forcing check—kept them on the back foot. ${label} lets them breathe.`
+          : `There was a rather pointed check available there.`;
       }
     }
   }
 
   if (input.classification === "miss") {
-    return `${label}. Opportunity missed.${hasBest ? ` ${best} was decisive.` : ""}`;
+    return hasBest
+      ? `Well. ${label} lets a golden chance wander off—${best} was the business.`
+      : `A rather large opportunity just slipped past on ${label}.`;
   }
   if (input.classification === "blunder") {
-    return `${label}. Critical blunder${refStr ? `; ${refStr} refutes it` : ""}.${hasBest ? ` ${best} was required.` : ""}`;
+    return `Oh dear. ${label} is a bit of a disaster${refStr ? ` once ${refStr} lands` : ""}.${hasBest ? ` ${best} was what you wanted.` : ""}`;
   }
   if (input.classification === "mistake") {
-    return `${label}. Evaluation drops significantly${refStr ? ` after ${refStr}` : ""}.${hasBest ? ` ${best} was stronger.` : ""}`;
+    return `Not ideal, ${label}${refStr ? `—${refStr} spoils the mood` : ""}.${hasBest ? ` ${best} held things nicely.` : ""}`;
   }
-  return `${label}. Minor inaccuracy.${hasBest ? ` ${best} was more precise.` : ""}`;
+  return `Slightly untidy with ${label}.${hasBest ? ` ${best} was cleaner, if you're asking.` : ""}`;
 }
 
 export function formatPersonaMoveComment(
@@ -233,7 +245,7 @@ export function formatPersonaMoveComment(
     }
   }
 
-  // Rei: zero-emotion broadcast anchor
+  // Rei: dry, understated posh-British deadpan wit
   switch (input.classification) {
     case "brilliant": {
       const mateForMover =
@@ -241,26 +253,38 @@ export function formatPersonaMoveComment(
         ((input.color === "w" && input.evalAfter.mate > 0) ||
           (input.color === "b" && input.evalAfter.mate < 0));
       if (mateForMover) {
-        return `${label}. Material sacrifice verified optimal. Forced checkmate in ${Math.abs(input.evalAfter.mate!)} follows.`;
+        return `Oh. ${label}. A sacrifice, and mate in ${Math.abs(input.evalAfter.mate!)}. Quite tidy, actually.`;
       }
-      return `${label}. Sacrifice confirmed optimal. Opponent defensive resources are insufficient.`;
+      return pick(
+        [
+          `Oh. ${label}. You've given up material, and somehow it's completely winning. Well played, I suppose.`,
+          `Mm. ${label}. Rather bold, and entirely sound. They're in a spot of bother now.`,
+        ],
+        input.ply
+      );
     }
     case "great":
-      return `${label}. Only move preserving the evaluation. Moving on.`;
+      return `Right. ${label} was the only move holding the whole thing together. Good eye.`;
     case "book":
-      return `${label}. Standard opening theory. No further comment.`;
+      return pick(
+        [
+          `${label}. Standard book. Nobody's surprised yet.`,
+          `Textbook ${label}. Carry on.`,
+        ],
+        input.ply
+      );
     case "best":
       return pick(
         [
-          `${label}. Top engine selection. Position remains on course.`,
-          `${label}. Optimal continuation.`,
+          `Right. ${label} is the top move—tidy enough.`,
+          `${label}. Spot on. Nothing to complain about there.`,
         ],
         input.ply
       );
     case "excellent":
-      return `${label}. Accurate move. Evaluation unchanged.`;
+      return `${label} is quite clean. Everything stays in order.`;
     case "good":
-      return `${label}. Acceptable continuation.`;
+      return `${label} is fine. Not thrilling, mind you, but fine.`;
     default:
       return formatReiError(input, motifs);
   }
@@ -304,14 +328,14 @@ export function formatPersonaGameSummary(
     return `${winner ?? "Game"} finished in ${totalMoves} moves (${white.accuracy.toFixed(1)}% vs ${black.accuracy.toFixed(1)}%). Let's hunt down the best tactics!`;
   }
 
-  // Rei: deadpan anchor summary
+  // Rei: deadpan dry summary
   if (result === "1/2-1/2") {
-    return `Game concluded in a draw after ${totalMoves} moves. White accuracy: ${white.accuracy.toFixed(1)}%. Black accuracy: ${black.accuracy.toFixed(1)}%.`;
+    return `A ${totalMoves}-move draw (${white.accuracy.toFixed(1)}% vs ${black.accuracy.toFixed(1)}%). Everyone shook hands and went home.`;
   }
   if (!winner) {
-    return `Game incomplete after ${totalMoves} moves. Accuracy stands at ${white.accuracy.toFixed(1)}% versus ${black.accuracy.toFixed(1)}%.`;
+    return `Unfinished after ${totalMoves} moves (${white.accuracy.toFixed(1)}% vs ${black.accuracy.toFixed(1)}%).`;
   }
-  return `${winner} secured the point in ${totalMoves} moves (${white.accuracy.toFixed(1)}% vs ${black.accuracy.toFixed(1)}% accuracy; ${totalBlunders} total blunder${totalBlunders === 1 ? "" : "s"}).`;
+  return `${winner} took the point in ${totalMoves} moves (${white.accuracy.toFixed(1)}% vs ${black.accuracy.toFixed(1)}%). ${totalBlunders === 0 ? "Rather clean, actually." : `${totalBlunders} blunder${totalBlunders === 1 ? "" : "s"} along the way.`}`;
 }
 
 export function generateBotCoachReaction(
@@ -333,58 +357,58 @@ export function generateBotCoachReaction(
   if (ply === 0) {
     return coachId === "klara"
       ? "Ooh, Max Bot?! Don't play timid—go for complications and make it sweat!"
-      : "Match initialized against Max Bot. Maintain piece coordination.";
+      : "Right, Max Bot. Try not to hand over a rook before tea.";
   }
 
   if (isCheckmate) {
     if (isUserMove) {
       return coachId === "klara"
         ? `CHECKMATE WITH ${san}?! YOU ACTUALLY BEAT THE MAX BOT!!`
-        : `Checkmate delivered with ${san}. Match concluded in your favor.`;
+        : `Oh. Checkmate with ${san}. Well, that was rather decisive.`;
     }
     return coachId === "klara"
       ? `Oof, ${san}#... Max Bot is brutal! Hit Review This Game and let's see where it turned.`
-      : `Checkmate by opponent (${san}). Match concluded.`;
+      : `${san}#. That's checkmate, I'm afraid. Shall we review where it went sideways.`;
   }
 
   if (mateFromUser !== null) {
     if (mateFromUser > 0) {
       return coachId === "klara"
         ? `WAIT—YOU HAVE FORCED MATE IN ${mateFromUser}! Finish it right now!!`
-        : `Evaluation indicates forced mate in ${mateFromUser} in your favor.`;
+        : `You have mate in ${mateFromUser}, by the way. Do try not to miss it.`;
     }
     return coachId === "klara"
       ? `Uh-oh, watch out—the engine sees mate in ${Math.abs(mateFromUser)} if we're not careful!`
-      : `Alert: opponent holds a forced mate in ${Math.abs(mateFromUser)}.`;
+      : `Slight problem—the bot has mate in ${Math.abs(mateFromUser)} if you're not careful.`;
   }
 
   if (isUserMove) {
     if (isCheck && isCapture) {
       return coachId === "klara"
         ? `Ooh, ${san}! Checking AND taking—now that's aggressive!`
-        : `${san}. Capture with check recorded.`;
+        : `${san}. Taking with check—quite tidy.`;
     }
     if (isCheck) {
       return coachId === "klara"
         ? `Nice check with ${san}! Keep the king uncomfortable!`
-        : `${san}. Check delivered.`;
+        : `${san}. A check. Keeps them awake, at least.`;
     }
     if (isCapture) {
       return coachId === "klara"
         ? `${san}! Trading into sharpness—let's see what Max Bot plays back.`
-        : `${san}. Capture executed.`;
+        : `${san}. Off the board it goes.`;
     }
     if (evalCpFromUser !== null && evalCpFromUser <= -250) {
       return coachId === "klara"
         ? `Careful—we're under pressure after ${san}, look for counterplay!`
-        : `${san}. Position remains unfavorable (${(evalCpFromUser / 100).toFixed(1)}).`;
+        : `${san}. Things are looking a touch grim (${(evalCpFromUser / 100).toFixed(1)}).`;
     }
     return coachId === "klara"
       ? `Solid ${san}! Let's see how the bot answers.`
-      : `${san}. Move logged. Awaiting engine reply.`;
+      : `${san}. Fair enough. Let's see what it does.`;
   }
 
   return coachId === "klara"
     ? `Bot played ${san}. Don't flinch—check every forcing move first!`
-    : `Engine played ${san}. Your turn.`;
+    : `It played ${san}. Your move, then.`;
 }

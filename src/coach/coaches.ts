@@ -17,7 +17,7 @@ export const COACHES: Record<CoachId, CoachProfile> = {
     role: "Tactical Chaos · Mid-20s",
     tagline: "Goofy until tactics hit—then goes full Mikhail Tal.",
     accent: "#D49A45",
-    avatarUrl: "/images/coaches/klara.jpg",
+    avatarUrl: "/images/coaches/klara.png",
     sampleQuote:
       "WAIT—Nxf2?! Sacrifice everything, rip their king open, calculation says it's winning!",
   },
@@ -25,11 +25,11 @@ export const COACHES: Record<CoachId, CoachProfile> = {
     id: "rei",
     name: "Rei",
     role: "Deadpan Analyst · Early-20s",
-    tagline: "Zero emotion. Clinical verdicts like a late-night anchor.",
+    tagline: "Deadpan, unbothered, dry posh wit—never smiles, never rattles.",
     accent: "#E05263",
-    avatarUrl: "/images/coaches/rei.jpg",
+    avatarUrl: "/images/coaches/rei.png",
     sampleQuote:
-      "Move 22. Qe2. You have forfeited a knight on d4. 22. Rad1 was required. Moving on.",
+      "Right. You've just left that knight out in the rain on d4. I'd have played Rad1, myself.",
   },
 };
 

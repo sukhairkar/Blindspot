@@ -9,8 +9,8 @@ describe("Klara and Rei coach personas", () => {
   it("resolves Klara and Rei metadata", () => {
     expect(getCoach("klara").name).toBe("Klara");
     expect(getCoach("rei").name).toBe("Rei");
-    expect(COACHES.klara.avatarUrl).toBe("/images/coaches/klara.jpg");
-    expect(COACHES.rei.avatarUrl).toBe("/images/coaches/rei.jpg");
+    expect(COACHES.klara.avatarUrl).toBe("/images/coaches/klara.png");
+    expect(COACHES.rei.avatarUrl).toBe("/images/coaches/rei.png");
   });
 
   it("generates distinct Klara (hype) vs Rei (deadpan) commentary", () => {
@@ -33,7 +33,7 @@ describe("Klara and Rei coach personas", () => {
     });
 
     expect(comments.klara).toMatch(/Nxf2|sacrifice|king|Tal/i);
-    expect(comments.rei).toMatch(/Sacrifice confirmed optimal/i);
+    expect(comments.rei).toMatch(/Nxf2/i);
     expect(comments.klara).not.toBe(comments.rei);
   });
 

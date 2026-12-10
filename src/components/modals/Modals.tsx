@@ -245,8 +245,7 @@ export function CoachPickerModal() {
                   <img
                     src={c.avatarUrl}
                     alt={c.name}
-                    className="size-16 shrink-0 rounded-2xl border object-cover"
-                    style={{ borderColor: `${c.accent}88` }}
+                    className="size-20 shrink-0 object-contain object-bottom drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]"
                   />
                   <div className="min-w-0 grow">
                     <div className="flex items-center justify-between gap-2">
