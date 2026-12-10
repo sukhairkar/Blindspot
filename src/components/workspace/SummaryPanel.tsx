@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { useApp } from "@/store/app";
 
 /** Active AI coach cutout; clicking opens the coach picker. */
-export function CoachAvatar({ size = 136 }: { size?: number; tone?: string }) {
+export function CoachAvatar({ size = 176 }: { size?: number; tone?: string }) {
   const coachId = useApp((s) => s.coachId);
   const openCoachPicker = useApp((s) => s.setCoachPickerOpen);
   const coach = getCoach(coachId);
@@ -42,7 +42,7 @@ export function CoachBubble({ text, tone }: { text: string; tone?: string }) {
   const borderTone = tone ?? coach.accent;
 
   return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3">
       <motion.div
         animate={coach.id === "klara" ? { y: [0, -3, 0] } : undefined}
         transition={{ duration: 3, repeat: Infinity }}
